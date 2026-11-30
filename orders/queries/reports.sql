@@ -29,3 +29,11 @@ LEFT JOIN certificates AS c ON c.order_id = o.id
 WHERE (o.created_at >= sqlc.arg(period_from)::timestamptz AND o.created_at < sqlc.arg(period_to)::timestamptz)
    OR (c.created_at >= sqlc.arg(period_from)::timestamptz AND c.created_at < sqlc.arg(period_to)::timestamptz)
 ORDER BY o.created_at, o.id;
+
+-- name: RecordReportCommand :execrows
+INSERT INTO processed_report_commands (request_id, attempt) VALUES ($1, $2)
+ON CONFLICT (request_id, attempt) DO NOTHING;
+
+-- name: EnqueueReportReply :exec
+INSERT INTO outbox (aggregate_id, event_type, routing_key, payload)
+VALUES (sqlc.arg(request_id), 'ReportDataProvided', 'reports.data', sqlc.arg(payload));

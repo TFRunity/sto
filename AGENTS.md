@@ -12,6 +12,8 @@ v1 — Gateway, Users, Orders, Vehicle, Inventory, Services, общий Go-мо�
 
 ## Запуск только с разрешения разработчика
 
+Перед тем как предложить команду или запросить разрешение на её запуск, открой корневой [Makefile](Makefile) и проверь, есть ли цель для нужной операции и какие параметры она принимает. Если цель подходит, используй её с нужными параметрами. Команду напрямую предлагай только тогда, когда существующие цели не покрывают задачу, и объясни причину.
+
 Агент запускает следующие команды только после явного разрешения в чате:
 
 - Любые цели `make`, любые команды `docker` / `docker compose`, скрипты проекта, включая `scripts/e2e.sh`.
@@ -28,13 +30,13 @@ v1 — Gateway, Users, Orders, Vehicle, Inventory, Services, общий Go-мо�
 
 | Задача | Открыть сначала | Где искать реализацию |
 | --- | --- | --- |
-| Статус и следующий шаг | [TODO](stuff/TODO.md), [вечера фронтенда](stuff/tasks/frontend/README.md); для Go — [PLAN](stuff/PLAN.md) и нужный файл в [stuff/tasks](stuff/tasks) | Результаты проверок записаны в файлах вечеров. `[x]` — закрыто, `[ ]` — открыто. `?` — сомнение разработчика, несколько `?` — сначала обсуждение. |
+| Статус и следующий шаг | [TODO](stuff/TODO.md) и указанный там текущий вечер | Результаты проверок записаны в файлах вечеров. `[x]` — закрыто, `[ ]` — открыто. `?` — сомнение разработчика, несколько `?` — сначала обсуждение. |
 | Интерфейсы, формы и поиск | [Правила фронтенда](stuff/decisions/stack-decisions-v1.md#правила-кода-фронтенда), [план и макеты](stuff/design/frontend-plan.md) | Веб — `frontend/web/app/` и `frontend/web/features/`, Android — `frontend/mobile/App.tsx` и `frontend/mobile/features/`. |
 | Контракт, роли и ошибки API | [OpenAPI](api/openapi.yaml), ADR-019, ADR-028, ADR-032, ADR-041 | Маршрут и роль — `gateway/internal/routes.go`; ошибки — `chassis/httpx`; Go-генерация — `<service>/oapi-codegen.yaml`; декларации TypeScript — `frontend/common/api/schema.d.ts`. |
 | БД и SQL | ADR-001, ADR-024, ADR-031, ADR-033 | `<service>/migrations/` — схема, `<service>/queries/` — запросы, `<service>/sqlc.yaml` — генерация. |
 | Заказы и оплата | ADR-020, ADR-021, ADR-031, ADR-034, ADR-035; для саги — ADR-002, ADR-003, ADR-005, ADR-025 | `orders/internal/order/`, `orders/internal/saga/`, `inventory/internal/`, `chassis/`. |
-| Автомобили и фото | ADR-029, [вечер 3 для веба](stuff/tasks/frontend/evening-3.md) и [вечер 4 для Android](stuff/tasks/frontend/evening-4.md) | `vehicle/internal/`; веб — `frontend/web/features/customer/vehicles/`; Android — `frontend/mobile/features/vehicles/`, включая `camera/` и `photos/`. |
-| Директор и каталоги | ADR-032, ADR-039 и [вечер 6](stuff/tasks/frontend/evening-6.md) | Агрегация и поиск — `gateway/internal/`; товары — `inventory/`; услуги — `services/`; веб — `frontend/web/app/director/`. |
+| Автомобили и фото | ADR-029, [приёмка трёх ролей](stuff/tasks/evening-02.md) | `vehicle/internal/`; веб — `frontend/web/features/customer/vehicles/`; Android — `frontend/mobile/features/vehicles/`, включая `camera/` и `photos/`. |
+| Директор и каталоги | ADR-032, ADR-039 и [приёмка директора](stuff/tasks/evening-02.md) | Агрегация и поиск — `gateway/internal/`; товары — `inventory/`; услуги — `services/`; веб — `frontend/web/app/director/`. |
 | Окружение, сборка и проверки | [Makefile](Makefile), ADR-013, ADR-014, ADR-036, ADR-038, ADR-040 | `go.work`, `docker-compose.yml`, `deploy/nginx/`, `.env.example`, `.golangci.yml`; инструкция Android — [frontend/mobile/README.md](frontend/mobile/README.md). |
 
 Документы по номерам ищи в [индексе ADR](stuff/adr/README.md). Для Go-задач прочитай

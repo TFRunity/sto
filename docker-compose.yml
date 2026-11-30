@@ -269,6 +269,17 @@ services:
       - chat-db:/var/lib/postgresql
     networks: [chat-db]
 
+  reports-db:
+    <<: *postgres
+    profiles: [reports]
+    environment:
+      POSTGRES_DB: reports
+      POSTGRES_USER: ${REPORTS_DB_USER:-reports}
+      POSTGRES_PASSWORD: ${REPORTS_DB_PASSWORD:-}
+    volumes:
+      - reports-db:/var/lib/postgresql
+    networks: [reports-db]
+
   # ── инфраструктура ──────────────────────────────────────────────────
   rabbitmq:
     image: rabbitmq:4.3-management
@@ -304,7 +315,7 @@ services:
 # при импорте definitions RABBITMQ_DEFAULT_USER игнорируется.
 # Routing key = имя очереди. x-delivery-limit 10 — страховка брокера;
 # сервис выбрасывает сообщение после 5 доставок сам.
-# Формат проверен запуском на 4.3 (01.11.2026, TODO.md §8).
+# Формат проверен запуском на 4.3 (01.11.2026).
 configs:
   rabbit_conf:
     content: |
@@ -360,6 +371,7 @@ networks:
   vehicle-db:
   services-db:
   chat-db:
+  reports-db:
 
 volumes:
   users-db:
@@ -369,3 +381,4 @@ volumes:
   vehicle-photos:
   services-db:
   chat-db:
+  reports-db:

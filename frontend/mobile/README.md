@@ -20,5 +20,5 @@ Google Play services. В Firebase зарегистрируй Android-прило�
 
 После входа включи «Получать уведомления» в профиле и выдай разрешение Android.
 Серверные сценарии и статус проверки описаны в
-[задачах вечера 5](../../stuff/tasks/v3/evening-5.md).
+[вечере чатов и push](../../stuff/tasks/evening-04.md).
 [Настройка Expo Push](https://docs.expo.dev/push-notifications/push-notifications-setup/)

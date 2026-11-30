@@ -33,11 +33,104 @@ tags:
   - name: chat-websocket
     description: Поток событий Chat (ADR-018, ADR-044)
 
+  - name: reports
+    description: Формирование и чтение отчётов директора (сервис Reports)
+
 # По умолчанию эндпоинт закрыт JWT; публичные явно ставят `security: []`.
 security:
   - bearerAuth: []
 
 paths:
+  /director/reports:
+    post:
+      tags: [reports]
+      operationId: createReport
+      summary: Запросить формирование отчёта
+      description: Доступно директору. Границы периода — календарные даты, начало включительно, конец исключительно.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReportRequest'
+      responses:
+        '202':
+          description: Запрос принят, формирование продолжается асинхронно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportRequest'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    get:
+      tags: [reports]
+      operationId: listReports
+      summary: Список запросов отчётов
+      description: Доступно директору. Сначала возвращаются новые запросы.
+      parameters:
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/ReportType'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 2147483647
+            default: 0
+      responses:
+        '200':
+          description: Страница запросов отчётов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReportRequest'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /director/reports/{id}:
+    get:
+      tags: [reports]
+      operationId: getReport
+      summary: Состояние и сохранённый результат отчёта
+      description: Доступно директору. Снапшот появляется после завершения формирования.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Запрос и его результат, если он готов
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetails'
+        '404':
+          description: Отчёт не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
   /dashboard:
     get:
       tags: [gateway]
@@ -1997,6 +2090,56 @@ components:
             $ref: '#/components/schemas/Error'
 
   schemas:
+    ReportType:
+      type: string
+      enum: [revenue, engineers, certificates_orders]
+
+    CreateReportRequest:
+      type: object
+      required: [type, period_from, period_to]
+      properties:
+        type:
+          $ref: '#/components/schemas/ReportType'
+        period_from:
+          type: string
+          format: date
+        period_to:
+          type: string
+          format: date
+
+    ReportRequest:
+      type: object
+      required: [id, type, status, period_from, period_to, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/ReportType'
+        status:
+          type: string
+          enum: [pending, received, failed]
+        period_from:
+          type: string
+          format: date
+        period_to:
+          type: string
+          format: date
+        created_at:
+          type: string
+          format: date-time
+
+    ReportDetails:
+      type: object
+      required: [request]
+      properties:
+        request:
+          $ref: '#/components/schemas/ReportRequest'
+        snapshot:
+          description: Присутствует для received. Структура результата по типам уточняется при согласовании правил расчёта.
+          type: object
+          additionalProperties: true
+
     PushDeviceRegistration:
       type: object
       additionalProperties: false

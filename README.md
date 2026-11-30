@@ -54,14 +54,28 @@ Each domain service has its own PostgreSQL database. Orders records the payment 
 
 ## 🚀 Local Setup
 
-The backend requires Docker with Compose v2 and Make. On first setup, copy the environment template, then set your own passwords and a randomly generated `JWT_SECRET` in `.env`.
+### Prepare Ubuntu or Ubuntu on WSL 2
 
-```sh
-cp .env.example .env
-```
+1. **Install Node.js and npm** in Ubuntu for local frontend development. Use Node.js 24 to match the web image. Verify with `node --version` and `npm --version`. [Node.js and npm installation guide](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm/)
+2. **Set up Docker with Compose v2.** For WSL 2, install Docker Desktop on Windows, start it, and enable WSL integration for your Ubuntu distribution. On native Ubuntu, install Docker Engine and the Compose plugin. From Ubuntu, check `docker info` and `docker compose version`. Install GNU Make if `make --version` fails. [Docker Desktop on WSL 2](https://docs.docker.com/desktop/features/wsl/) · [Docker Engine on Ubuntu](https://docs.docker.com/engine/install/ubuntu/)
+3. **Create the local environment file.** On first setup, run the following from the repository root.
+
+   ```sh
+   cp -n .env.example .env
+   chmod 600 .env
+   ```
+
+   Replace the placeholders in `.env` with a shared `JWT_SECRET` for Users and Gateway and separate passwords for each PostgreSQL database and RabbitMQ. Generate the JWT secret with `openssl rand -hex 48` and run `openssl rand -hex 24` once per password. Hex values can be used directly in the PostgreSQL and RabbitMQ connection URLs. Keep the user names and other settings from the template unless your environment needs different values. Reuse the existing PostgreSQL credentials if the volumes have already been initialized. Git ignores `.env`.
+
+4. **Install Go in Ubuntu** for running Go tools and services on the host. Download a Linux archive that matches your architecture and the Go version in [go.work](go.work). For Ubuntu on x86-64, we downloaded Go 1.27.3 for Linux amd64, verified the published SHA-256, unpacked it into `~/.local/opt/go1.27.3`, and linked its `bin/go` into `~/.local/bin`. Add `~/.local/bin` to your shell’s `PATH` if needed, then check `go version`. The Docker build already supplies its own Go toolchain. [Go downloads](https://go.dev/dl/) · [Linux installation steps](https://go.dev/doc/install)
+
+5. **Install the compiler tools for local SQL code generation.** The Makefile runs `sqlc` via `go run`. Building its PostgreSQL parser requires CGO and a C compiler. On Ubuntu, install the compiler and headers with `sudo apt install build-essential`, then verify that `gcc --version` works and `go env CGO_ENABLED` prints `1`.
+
+### Start the stack
 
 ```sh
 make up
+docker compose ps
 ```
 
 Open `http://sto.localhost/` for the web client. nginx serves the application and proxies API requests under `/api/` to Gateway. To run the web client in development mode with hot reload, you need Node.js and npm.

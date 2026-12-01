@@ -22,7 +22,7 @@ cp -n frontend/mobile/.env.wsl.example frontend/mobile/.env.wsl.local
 make mobile-devices
 ```
 
-Скопируй первый столбец строки со статусом `device` в `MOBILE_DEVICE`. Например, для строки `emulator-5554 device product:sdk_gphone64_x86_64 ...` запиши `MOBILE_DEVICE=emulator-5554`. `make mobile-install` и `make mobile-open` используют выбранный ID. Локальный файл игнорируется Git.
+Скопируй первый столбец строки со статусом `device` в `MOBILE_DEVICE`. Например, для строки `emulator-5554 device product:sdk_gphone64_x86_64 ...` запиши `MOBILE_DEVICE=emulator-5554`. Этот параметр обязателен для `make mobile-install` и `make mobile-open`. Локальный файл игнорируется Git.
 
 ### 2. Подготовь инструменты сборки в WSL
 
@@ -90,11 +90,13 @@ curl.exe -i http://127.0.0.1/api/orders
 
 Собрать APK можно сразу после подготовки инструментов на шаге 2, пока эмулятор и стенд выключены. Эмулятор понадобится для установки, а стенд — для проверки входа.
 
-`make mobile-build` вызывает Expo для генерации `frontend/mobile/android/` и собирает debug APK для `x86_64` через Gradle. Цель также заменяет Foojay 0.5.0 на 1.0.0 в локальной зависимости React Native 0.85.3, чтобы Gradle 9.3.1 не падал на `IBM_SEMERU`. При первой сборке Gradle может дополнительно установить Build-Tools 35.0.0 и CMake 3.22.1. [Журнал изменений Foojay](https://github.com/gradle/foojay-toolchains/blob/main/CHANGELOG.md) · [Установка NDK и CMake](https://developer.android.com/studio/projects/install-ndk).
+`make mobile-build` подготавливает `frontend/mobile/android/` через Expo и собирает debug APK для `x86_64` через Gradle. Цель обновляет Foojay с 0.5.0 до 1.0.0 в локальном `node_modules` и проверяет версию перед Gradle. Это обход ошибки `IBM_SEMERU` в Gradle 9.3.1. При первой сборке Gradle может дополнительно установить Build-Tools 35.0.0 и CMake 3.22.1. [Журнал изменений Foojay](https://github.com/gradle/foojay-toolchains/blob/main/CHANGELOG.md) · [Установка NDK и CMake](https://developer.android.com/studio/projects/install-ndk).
 
 ```sh
 make mobile-build
 ```
+
+После изменения нативных зависимостей или настроек Expo выполни `make mobile-rebuild`. Команда удаляет `frontend/mobile/android/` вместе с локальными правками, генерирует его заново и собирает APK. Перед запуском сохрани нужные правки из этого каталога. [Чистая генерация Expo](https://docs.expo.dev/workflow/continuous-native-generation/#clean).
 
 После сообщения `BUILD SUCCESSFUL` установи APK на запущенный эмулятор. Цель передаёт Windows ADB путь к APK через `wslpath -w`. Ожидаемые результаты — `Success` и путь к установленному `base.apk`.
 
@@ -104,15 +106,15 @@ make mobile-install
 
 ### 5. Запусти Metro и открой приложение
 
-В отдельном терминале WSL из корня проекта запусти Metro на порту 8081 и оставь терминал открытым.
+В отдельном терминале WSL из корня проекта запусти Metro и оставь терминал открытым. По умолчанию используется порт 8081. Если его занимает Users на хосте или другой процесс, задай свободный порт в `.env.wsl.local`, например `MOBILE_METRO_PORT=8181`.
 
 ```sh
 make mobile-metro
 ```
 
-В PowerShell выполни `curl.exe -fsS http://127.0.0.1:8081/status`. Ответ `packager-status:running` подтверждает, что Metro в WSL доступен из Windows. Если ответа нет, проверь, что Expo запустился на порту 8081 и этот порт доступен через localhost Windows. Дальше ADB будет использовать именно это подключение. [Доступ к приложениям WSL из Windows](https://learn.microsoft.com/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost).
+В PowerShell выполни `curl.exe -fsS http://127.0.0.1:8081/status`, подставив свой порт, если менял его. Ответ `packager-status:running` подтверждает, что Metro в WSL доступен из Windows. Если ответа нет, сверь порт в терминале Expo с настройкой `MOBILE_METRO_PORT` и проверь его доступность через localhost Windows. [Доступ к приложениям WSL из Windows](https://learn.microsoft.com/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost).
 
-Открой приложение из другого терминала WSL в корне проекта. `make mobile-open` берёт ID из `.env.wsl.local`, соединяет порт 8081 эмулятора с портом 8081 Windows через `adb reverse` и открывает приложение с адресом Metro.
+Открой приложение из другого терминала WSL в корне проекта. `make mobile-open` берёт ID из `.env.wsl.local`, прокидывает выбранный порт через `adb reverse` и открывает приложение с адресом Metro.
 
 ```sh
 make mobile-open
@@ -135,8 +137,9 @@ make mobile-open
 |---|---|
 | Новая машина | Настроить `.env.wsl.local` и корневой `.env`, выполнить `make mobile-sdk`, `make mobile-deps`, `make mobile-build` и `make mobile-install`. |
 | Новый эмулятор | Уточнить ID через `make mobile-devices`, обновить `MOBILE_DEVICE` и установить готовый APK через `make mobile-install`. |
-| Изменился lock-файл | Выполнить `make mobile-deps`. Если изменились нативные зависимости, собрать и установить APK. |
-| Изменилась Android-конфигурация или нативный код | Выполнить `make mobile-build` и `make mobile-install`. Если сборка требует новую версию SDK, сначала обновить компоненты. |
+| Изменился lock-файл | Выполнить `make mobile-deps`. Если изменились нативные зависимости, выполнить `make mobile-rebuild` и `make mobile-install`. |
+| Изменилась Android-конфигурация Expo | Выполнить `make mobile-rebuild` и `make mobile-install`. Если сборка требует новую версию SDK, сначала обновить компоненты. |
+| Есть локальные правки в `android/` для отладки | Выполнить `make mobile-build` и `make mobile-install`. Перед чистой регенерацией сохранить нужные правки. |
 | Изменились TypeScript, экраны или стили | Сохранить файл при запущенном Metro. |
 
 `make mobile` запускает Metro и автоматически открывает приложение, когда Expo сам видит устройство через ADB. Для Pixel в Windows с Expo в WSL используй `make mobile-metro` и `make mobile-open`.
@@ -151,21 +154,20 @@ make mobile-open
 
 | Что проверяем | Где увидеть результат |
 |---|---|
-| Metro запущен | В терминале `make mobile-metro` видно `Waiting on http://localhost:8081`. Из Windows `/status` возвращает `packager-status:running`. |
+| Metro запущен | В терминале `make mobile-metro` видно `Waiting on` с адресом на выбранном порту. Из Windows `/status` возвращает `packager-status:running`. |
 | JavaScript загружен | После открытия приложения терминал Metro пишет `Android Bundled … index.ts`, а Pixel показывает экран приложения. Ошибки сборки JavaScript появляются в терминале Metro и на эмуляторе. Подробный журнал Expo — `frontend/mobile/.expo/dev/logs/start.log`. |
 | Нативный APK собран | В терминале `make mobile-build` Gradle пишет `BUILD SUCCESSFUL`. Файл появляется по пути `frontend/mobile/android/app/build/outputs/apk/debug/app-debug.apk`. |
 | APK установлен на выбранный эмулятор | В терминале `make mobile-install` ADB печатает `Success` и путь к установленному `base.apk`. |
 
 ## Настройки, которые меняют вместе
 
-`MOBILE_ADB`, `MOBILE_DEVICE` и `MOBILE_SDK` относятся к локальному окружению. Для обычного запуска храни их в `.env.wsl.local`. Перед изменением настроек ниже попроси агента найти их использования по всему репозиторию, сверить связанные файлы и проверить затронутый сценарий.
+`MOBILE_ADB`, `MOBILE_DEVICE`, `MOBILE_SDK` и `MOBILE_METRO_PORT` относятся к локальному окружению. Храни их в `.env.wsl.local`.
 
 | Настройка | Что проверить перед изменением |
 |---|---|
 | Expo, React Native, Gradle и версии Android SDK | Сверь lock-файл, сгенерированный Gradle Wrapper, компоненты в `mobile-sdk` и локальное исправление Foojay в `mobile-build`. Сохрани явный `--dev-client` в npm-сценарии `android`: Expo prebuild заменяет короткую форму `expo start --android` на `expo run:android`, меняя смысл `make mobile`. [package.json](package.json) · [package-lock.json](package-lock.json) · [установка SDK](scripts/install-sdk.sh) · [Makefile](../../Makefile) |
 | `x86_64` и путь к APK | Сверь архитектуру эмулятора с `-PreactNativeArchitectures`. Если поменялся вариант сборки или путь к APK, обнови `MOBILE_APK` и команду установки. [Makefile](../../Makefile) |
 | `ru.sto.engineer` и `sto-engineer` | `android.package` используется в проверке установки, открытии приложения и настройках Firebase. Из `slug` Expo создаёт схему `exp+sto-engineer`, на которую ссылается `mobile-open`. После изменения пересобери APK. [app.json](app.json) · [Makefile](../../Makefile) · [ADR-045](../../stuff/adr/architecture/ADR-045-android-push.md) |
-| Порт Metro `8081` | Сверь запуск Metro, оба конца `adb reverse`, адрес в ссылке Expo и проверку из PowerShell. В режиме запуска сервисов на хосте этот же порт занимает Users. [Makefile](../../Makefile) · [Адреса и порты стенда](../../stuff/RUNNING.md#4-адреса-и-порты) |
 | Адрес API и префикс `/api` | Сверь адрес по умолчанию и `EXPO_PUBLIC_API_URL` с публикацией порта nginx, маршрутом до Gateway и запросами из эмулятора. [Клиент API](common/api/controller.ts) · [Docker Compose](../../docker-compose.yml) · [nginx](../../deploy/nginx/nginx.conf) · [ADR-038](../../stuff/adr/infrastructure/ADR-038-docker-compose-nginx.md) |
 
 ## Уведомления Android

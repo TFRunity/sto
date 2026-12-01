@@ -20,6 +20,7 @@
 #   make mobile-sdk              установить Linux SDK
 #   make mobile-deps             зависимости по lock-файлу
 #   make mobile-build            development APK для x86_64
+#   make mobile-rebuild          пересоздать android/ и собрать APK
 #   make mobile-install          установить APK на выбранный эмулятор
 #   make mobile-metro            запустить Metro в отдельном терминале
 #   make mobile-open             подключить Metro и открыть приложение
@@ -49,17 +50,16 @@ WEB_PORT ?= 3001
 INFRA := users-db orders-db inventory-db rabbitmq gotenberg
 
 # Локальные настройки задаются в WSL, по образцу frontend/mobile/.env.wsl.example.
-# Перед изменением порта или параметров сборки см. «Настройки, которые меняют вместе»
-# в frontend/mobile/README.md.
 MOBILE_DIR := frontend/mobile
 -include $(MOBILE_DIR)/.env.wsl.local
 MOBILE_SDK         ?= $(HOME)/Android/Sdk
 MOBILE_SDK_ARCHIVE ?=
 MOBILE_SDK_SHA256  ?=
 MOBILE_ADB         ?= adb.exe
-MOBILE_DEVICE      ?= emulator-5554
+MOBILE_DEVICE      ?=
 MOBILE_APK         := $(MOBILE_DIR)/android/app/build/outputs/apk/debug/app-debug.apk
-MOBILE_METRO_PORT  := 8081
+MOBILE_METRO_PORT  ?= 8081
+MOBILE_FOOJAY_FILE := $(MOBILE_DIR)/node_modules/@react-native/gradle-plugin/settings.gradle.kts
 export MOBILE_SDK MOBILE_SDK_ARCHIVE MOBILE_SDK_SHA256 MOBILE_ADB MOBILE_DEVICE
 
 # Хостовые адреса для make run (ADR-040). Остальное (JWT_SECRET, LOG_LEVEL, …) — из .env.
@@ -81,7 +81,8 @@ RUN_ENV_inventory := HTTP_ADDR=127.0.0.1:8083 \
 	RABBITMQ_URL="$(AMQP_URL)"
 
 .PHONY: generate generate-frontend-api build build-web test lint up infra stop logs ps down run dev web mobile
-.PHONY: mobile-devices mobile-sdk mobile-deps mobile-build mobile-install mobile-metro mobile-open
+.PHONY: mobile-devices mobile-sdk mobile-deps mobile-build mobile-rebuild
+.PHONY: mobile-check-device mobile-install mobile-metro mobile-open
 
 # sqlc — модули с sqlc.yaml; oapi-codegen — модули с oapi-codegen.yaml
 # (конфиг генерации по своей части api/openapi.yaml, ADR-028).
@@ -140,18 +141,32 @@ mobile-sdk:
 mobile-deps:
 	npm ci --prefix $(MOBILE_DIR)
 
-# Expo генерирует android/, затем Gradle собирает debug APK для эмулятора.
-# Foojay 0.5.0 из React Native 0.85.3 использует IBM_SEMERU, удалённый в Gradle 9.
-# https://github.com/gradle/foojay-toolchains/blob/main/CHANGELOG.md
+# mobile-rebuild удаляет android/ вместе с локальными правками перед генерацией.
+mobile-rebuild: MOBILE_PREBUILD_FLAGS := --clean
+mobile-rebuild: mobile-build
+
+# Expo подготавливает android/, затем Gradle собирает debug APK для эмулятора.
+# Foojay 0.5.0 использует IBM_SEMERU, удалённый в Gradle 9.
+# Убери замену и проверку версии, когда Foojay из React Native станет совместим с Gradle.
 mobile-build:
-	cd $(MOBILE_DIR) && npx --no-install expo prebuild --platform android --no-install
-	cd $(MOBILE_DIR) && sed -i 's/foojay-resolver-convention").version("0\.5\.0")/foojay-resolver-convention").version("1.0.0")/' \
-		node_modules/@react-native/gradle-plugin/settings.gradle.kts
+	cd $(MOBILE_DIR) && npx --no-install expo prebuild --platform android --no-install $(MOBILE_PREBUILD_FLAGS)
+	sed -i 's/foojay-resolver-convention").version("0\.5\.0")/foojay-resolver-convention").version("1.0.0")/' "$(MOBILE_FOOJAY_FILE)"
+	@grep -Fq 'foojay-resolver-convention").version("1.0.0")' "$(MOBILE_FOOJAY_FILE)" || { \
+		printf '%s\n' 'Foojay 1.0.0 не найден. Проверь совместимость Foojay и Gradle, затем обнови правило mobile-build.' >&2; \
+		exit 1; \
+	}
 	cd $(MOBILE_DIR) && ANDROID_HOME="$$MOBILE_SDK" ./android/gradlew -p android :app:assembleDebug \
 		-PreactNativeArchitectures=x86_64
 
+# Показываем, как выбрать устройство, до любой команды ADB, меняющей его состояние.
+mobile-check-device:
+	@test -n "$$MOBILE_DEVICE" || { \
+		printf '%s\n' 'Посмотри ID через make mobile-devices и укажи MOBILE_DEVICE в frontend/mobile/.env.wsl.local.' >&2; \
+		exit 1; \
+	}
+
 # Windows ADB читает APK по Windows-пути, который возвращает wslpath.
-mobile-install:
+mobile-install: mobile-check-device
 	@set -e; apk="$$(wslpath -w "$$PWD/$(MOBILE_APK)")"; \
 	"$$MOBILE_ADB" -s "$$MOBILE_DEVICE" install -r "$$apk"; \
 	"$$MOBILE_ADB" -s "$$MOBILE_DEVICE" shell pm path ru.sto.engineer
@@ -162,7 +177,7 @@ mobile-metro:
 	cd $(MOBILE_DIR) && npx --no-install expo start --dev-client --localhost --port $(MOBILE_METRO_PORT)
 
 # ADB прокидывает порт эмулятора на localhost Windows, где доступен Metro из WSL.
-mobile-open:
+mobile-open: mobile-check-device
 	"$$MOBILE_ADB" -s "$$MOBILE_DEVICE" reverse tcp:$(MOBILE_METRO_PORT) tcp:$(MOBILE_METRO_PORT)
 	"$$MOBILE_ADB" -s "$$MOBILE_DEVICE" shell am start -a android.intent.action.VIEW \
 		-d 'exp+sto-engineer://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A$(MOBILE_METRO_PORT)' ru.sto.engineer

@@ -9,6 +9,8 @@
 
 Пометки готовности: ✅ — работает уже сейчас; 🕒 — запланировано. Актуальная очередь работ в [TODO](TODO.md).
 
+Если окружение уже настроено, выбери [сценарий ежедневного запуска](scenarios/README.md).
+
 ---
 
 ## 1. Что нужно на машине
@@ -49,7 +51,7 @@
 
 ```sh
 make up                         # собрать образы и поднять всё
-make up SVC="gateway users"     # только эти сервисы + их зависимости (БД)
+make up SVC="users vehicle"     # два сервиса и их БД
 make ps                         # что запущено и healthy ли
 make logs SVC=orders            # логи сервиса (Ctrl+C — выйти из логов)
 make stop SVC=inventory         # остановить, не удаляя (сценарий дедлайна)
@@ -319,4 +321,5 @@ make up                          # заново: миграции и seed при
 | `make ps` | статус контейнеров |
 | `make down` | остановить и удалить контейнеры |
 | `make mobile-sdk`, `make mobile-deps`, `make mobile-build` | подготовить SDK и зависимости, собрать APK |
+| `make mobile-rebuild` | пересоздать `frontend/mobile/android/` с удалением локальных правок и собрать APK |
 | `make mobile-devices`, `make mobile-install`, `make mobile-metro`, `make mobile-open` | найти ID эмулятора, установить APK и подключить приложение к Metro по [инструкции Android](../frontend/mobile/README.md#первый-запуск-в-wsl-с-эмулятором-windows) |

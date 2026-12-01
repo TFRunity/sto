@@ -14,7 +14,14 @@
 #
 # Веб на хосте: make web          Next.js dev server (после установки зависимостей)
 # Сборка веба:  make build-web    Production-сборка Next.js через Webpack
-# Android:      make mobile       Expo (после установки зависимостей)
+# Android (WSL + Windows): frontend/mobile/README.md
+#   make mobile-sdk MOBILE_SDK_ARCHIVE=/path/tools.zip MOBILE_SDK_SHA256=<sha256>
+#   make mobile-deps             зависимости по lock-файлу
+#   make mobile-build            development APK для x86_64
+#   make mobile-install          установить APK на выбранный эмулятор
+#   make mobile-metro            запустить Metro в отдельном терминале
+#   make mobile-open             подключить Metro и открыть приложение
+#   make mobile                  запустить Expo с автооткрытием через ADB
 # Типы клиентов: make generate-frontend-api
 #
 # Сервис на хосте (ADR-040): сначала make infra, потом
@@ -39,6 +46,19 @@ SVC   ?=
 WEB_PORT ?= 3001
 INFRA := users-db orders-db inventory-db rabbitmq gotenberg
 
+# Пути задаются в WSL. MOBILE_ADB можно указать полным путём к adb.exe.
+# Перед изменением порта или параметров сборки см. «Настройки, которые меняют вместе»
+# в frontend/mobile/README.md.
+MOBILE_SDK         ?= $(HOME)/Android/Sdk
+MOBILE_SDK_ARCHIVE ?=
+MOBILE_SDK_SHA256  ?=
+MOBILE_ADB         ?= adb.exe
+MOBILE_DEVICE      ?= emulator-5554
+MOBILE_DIR         := frontend/mobile
+MOBILE_APK         := $(MOBILE_DIR)/android/app/build/outputs/apk/debug/app-debug.apk
+MOBILE_METRO_PORT  := 8081
+export MOBILE_SDK MOBILE_SDK_ARCHIVE MOBILE_SDK_SHA256 MOBILE_ADB MOBILE_DEVICE
+
 # Хостовые адреса для make run (ADR-040). Остальное (JWT_SECRET, LOG_LEVEL, …) — из .env.
 # Сервис слушает только 127.0.0.1; соседи — тоже на хосте.
 # $$VAR — это $VAR для шелла (одиночный $ съедает Make); раскрывается после чтения .env.
@@ -58,6 +78,7 @@ RUN_ENV_inventory := HTTP_ADDR=127.0.0.1:8083 \
 	RABBITMQ_URL="$(AMQP_URL)"
 
 .PHONY: generate generate-frontend-api build build-web test lint up infra stop logs ps down run dev web mobile
+.PHONY: mobile-sdk mobile-deps mobile-build mobile-install mobile-metro mobile-open
 
 # sqlc — модули с sqlc.yaml; oapi-codegen — модули с oapi-codegen.yaml
 # (конфиг генерации по своей части api/openapi.yaml, ADR-028).
@@ -101,7 +122,43 @@ build-web:
 	npm --prefix frontend/web run build -- --webpack
 
 mobile:
-	npm --prefix frontend/mobile run android
+	npm --prefix $(MOBILE_DIR) run android
+
+# Устанавливает Linux SDK в WSL с интерактивным подтверждением лицензий.
+# https://developer.android.com/tools/sdkmanager
+mobile-sdk:
+	sh $(MOBILE_DIR)/scripts/install-sdk.sh
+
+# Устанавливает JS-зависимости из package-lock.json.
+mobile-deps:
+	npm ci --prefix $(MOBILE_DIR)
+
+# Expo генерирует android/, затем Gradle собирает debug APK для эмулятора.
+# Foojay 0.5.0 из React Native 0.85.3 использует IBM_SEMERU, удалённый в Gradle 9.
+# https://github.com/gradle/foojay-toolchains/blob/main/CHANGELOG.md
+mobile-build:
+	cd $(MOBILE_DIR) && npx --no-install expo prebuild --platform android --no-install
+	cd $(MOBILE_DIR) && sed -i 's/foojay-resolver-convention").version("0\.5\.0")/foojay-resolver-convention").version("1.0.0")/' \
+		node_modules/@react-native/gradle-plugin/settings.gradle.kts
+	cd $(MOBILE_DIR) && ANDROID_HOME="$$MOBILE_SDK" ./android/gradlew -p android :app:assembleDebug \
+		-PreactNativeArchitectures=x86_64
+
+# Windows ADB читает APK по Windows-пути, который возвращает wslpath.
+mobile-install:
+	@set -e; apk="$$(wslpath -w "$$PWD/$(MOBILE_APK)")"; \
+	"$$MOBILE_ADB" -s "$$MOBILE_DEVICE" install -r "$$apk"; \
+	"$$MOBILE_ADB" -s "$$MOBILE_DEVICE" shell pm path ru.sto.engineer
+
+# Metro остаётся в переднем плане. Подключение устройства выполняет mobile-open.
+# https://docs.expo.dev/develop/development-builds/use-development-builds/
+mobile-metro:
+	cd $(MOBILE_DIR) && npx --no-install expo start --dev-client --localhost --port $(MOBILE_METRO_PORT)
+
+# ADB прокидывает порт эмулятора на localhost Windows, где доступен Metro из WSL.
+mobile-open:
+	"$$MOBILE_ADB" -s "$$MOBILE_DEVICE" reverse tcp:$(MOBILE_METRO_PORT) tcp:$(MOBILE_METRO_PORT)
+	"$$MOBILE_ADB" -s "$$MOBILE_DEVICE" shell am start -a android.intent.action.VIEW \
+		-d 'exp+sto-engineer://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A$(MOBILE_METRO_PORT)' ru.sto.engineer
 
 infra:
 	docker compose up -d $(INFRA)

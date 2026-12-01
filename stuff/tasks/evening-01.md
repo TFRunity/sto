@@ -10,10 +10,12 @@
 
 - [x] Запустить эмулятор Pixel 10 Pro в Android Studio на Windows.
 - [x] Проверить подключение к эмулятору через ADB из WSL. Windows `adb.exe`, вызванный из WSL, видит `emulator-5554` в статусе `device`.
-- [ ] Собрать и установить Android development-сборку приложения инженера на эмулятор Windows. Поднять API через nginx, запустить Metro в WSL и проверить вход через Gateway. См. [запуск проекта](../RUNNING.md) и [Android README](../../frontend/mobile/README.md).
+- [x] Собрать Android development APK приложения инженера для `x86_64` в WSL.
+- [x] Установить APK на эмулятор Windows. Установка через Windows ADB вернула `Success`, а `pm path ru.sto.engineer` подтвердил наличие пакета на `emulator-5554`.
+- [ ] Поднять API через nginx, запустить Metro в WSL и проверить вход через Gateway. См. [запуск проекта](../RUNNING.md) и [Android README](../../frontend/mobile/README.md).
 - [x] Проверить доступность веба через nginx перед приёмкой клиента и директора. `/login` вернул HTTP 200 из Windows и WSL. Gateway вернул ожидаемый HTTP 401 на `/api/orders` без авторизации.
 
-Эмулятор `emulator-5554` загрузился. Установлены npm-зависимости и добавлен `expo-dev-client`. Metro ответил на `/status` из WSL и Windows. Архив инструментов Linux Android SDK скачан, SHA-256 совпал с опубликованным Google. Остаётся установить SDK, собрать и установить APK, подключить приложение к Metro и проверить вход инженера через Gateway. Порядок запуска после клонирования описан в [Android README](../../frontend/mobile/README.md#первый-запуск-в-wsl-с-эмулятором-windows).
+Ранее эмулятор `emulator-5554` загрузился, Metro ответил на `/status` из WSL и Windows. Установлены npm-зависимости и добавлен `expo-dev-client`. Linux Android SDK установлен в WSL после проверки SHA-256 архива. Expo сгенерировал Android-проект. Первую сборку остановила ошибка `IBM_SEMERU` из-за несовместимости Foojay 0.5.0 с Gradle 9.3.1. После локального обновления Foojay до 1.0.0 Gradle завершился с `BUILD SUCCESSFUL`. Проверены пакет `ru.sto.engineer`, архитектура `x86_64` и подпись [app-debug.apk](../../frontend/mobile/android/app/build/outputs/apk/debug/app-debug.apk). [Android README](../../frontend/mobile/README.md#первый-запуск-в-wsl-с-эмулятором-windows).
 
 - [x] Перезапустить Ubuntu в WSL и переподключить Codex. Команда `id -nG` в новой сессии показывает группу `docker`. `make up` успешно завершился.
 

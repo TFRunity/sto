@@ -4,7 +4,7 @@
 
 ## Первый запуск в WSL с эмулятором Windows
 
-Windows запускает виртуальный телефон. В WSL собираем APK, запускаем Metro для загрузки кода экранов и поднимаем сервер СТО для входа и работы с заказами. Дальше команды выполняются в WSL, если явно не указан PowerShell.
+Windows запускает виртуальный телефон. В WSL собираем APK, запускаем Metro для загрузки кода экранов и поднимаем сервер СТО для входа и работы с заказами. Цели `make` запускай из корня репозитория в WSL. [Makefile](../../Makefile).
 
 ### 1. Запусти эмулятор и проверь ADB
 
@@ -13,64 +13,47 @@ Windows запускает виртуальный телефон. В WSL соб�
 В WSL укажи путь к `adb.exe` из Windows Android SDK. Путь к SDK можно посмотреть в Android Studio в SDK Manager. В примере замени `<имя>` на имя пользователя Windows.
 
 ```sh
-STO_WINDOWS_ADB='/mnt/c/Users/<имя>/AppData/Local/Android/Sdk/platform-tools/adb.exe'
-"$STO_WINDOWS_ADB" devices -l
+export MOBILE_ADB='/mnt/c/Users/<имя>/AppData/Local/Android/Sdk/platform-tools/adb.exe'
+"$MOBILE_ADB" devices -l
 ```
 
 В списке должна быть строка вроде `emulator-5554 device`. Подставь идентификатор из первого столбца и проверь архитектуру. Для приведённой ниже команды сборки ожидается `x86_64`. Если эмуляторов несколько, используй идентификатор нужного устройства во всех командах установки и запуска.
 
 ```sh
-STO_EMULATOR='emulator-5554'
-"$STO_WINDOWS_ADB" -s "$STO_EMULATOR" shell getprop ro.product.cpu.abi
+export MOBILE_DEVICE='emulator-5554'
+"$MOBILE_ADB" -s "$MOBILE_DEVICE" shell getprop ro.product.cpu.abi
 ```
+
+Цели `mobile-install` и `mobile-open` прочитают эти переменные из того же терминала. В другом терминале задай их заново или передай в вызове `make`. Если значения не заданы, Makefile использует `adb.exe` из `PATH` и устройство `emulator-5554`.
 
 ### 2. Подготовь инструменты сборки в WSL
 
-Если используешь Node.js 22, установи версию от 22.13.0. Это минимум для ветки 22 в зависимостях React Native и Metro. Для новой установки JDK можно использовать рекомендуемую для React Native версию 17. Также понадобятся npm, `unzip`, `make` и Docker Compose v2. Windows SDK управляет эмулятором, а Linux SDK нужен Gradle для сборки в WSL. [Настройка React Native 0.85](https://reactnative.dev/docs/0.85/set-up-your-environment).
+Если используешь Node.js 22, установи версию от 22.13.0. Это минимум для ветки 22 в зависимостях React Native и Metro. Для новой установки JDK можно использовать рекомендуемую для React Native версию 17. Также понадобятся npm, `make` и Docker Compose v2. Windows SDK управляет эмулятором, а Linux SDK нужен Gradle для сборки в WSL. [Настройка React Native 0.85](https://reactnative.dev/docs/0.85/set-up-your-environment).
 
 ```sh
 node --version
 npm --version
 java -version
 javac -version
-unzip -v
+jar --version
 make --version
 docker compose version
 ```
 
-Скачай Linux-архив **Command line tools only** и сохрани его в доступный из WSL каталог. Сверь SHA-256 с контрольной суммой на странице загрузки. [Загрузка Android Command-line Tools](https://developer.android.com/studio#command-line-tools-only).
-
-Для первой установки подставь путь к скачанному архиву. В конце `sdkmanager` должен находиться в `~/Android/Sdk/cmdline-tools/latest/bin/`. Если он уже там, переходи к установке компонентов SDK.
+Скачай Linux-архив **Command line tools only** в доступный из WSL каталог. Подставь путь к архиву и SHA-256 со страницы загрузки. Цель сверит сумму, распакует архив через `jar`, затем предложит принять лицензии и установит компоненты SDK. [Загрузка Android Command-line Tools](https://developer.android.com/studio#command-line-tools-only).
 
 ```sh
-STO_ANDROID_TOOLS_ZIP='/путь/к/commandlinetools-linux-…_latest.zip'
-sha256sum "$STO_ANDROID_TOOLS_ZIP"
+make mobile-sdk \
+  MOBILE_SDK_ARCHIVE='/путь/к/commandlinetools-linux-…_latest.zip' \
+  MOBILE_SDK_SHA256='<SHA-256 со страницы Google>'
 ```
 
-После сверки суммы распакуй архив.
+Если `sdkmanager` уже установлен в `~/Android/Sdk/cmdline-tools/latest/bin/`, достаточно `make mobile-sdk`. Для другого каталога SDK задай абсолютный путь в `MOBILE_SDK` при установке и сборке. [Справка по sdkmanager](https://developer.android.com/tools/sdkmanager).
+
+Установи зависимости приложения по `package-lock.json`. Цель заполняет `frontend/mobile/node_modules` и может обновить кэш npm. Повторяй её после изменения lock-файла.
 
 ```sh
-STO_ANDROID_TOOLS_DIR="$(mktemp -d)"
-unzip "$STO_ANDROID_TOOLS_ZIP" -d "$STO_ANDROID_TOOLS_DIR"
-mkdir -p "$HOME/Android/Sdk/cmdline-tools"
-mv -T -n "$STO_ANDROID_TOOLS_DIR/cmdline-tools" "$HOME/Android/Sdk/cmdline-tools/latest"
-```
-
-Просмотри лицензии SDK в терминале и прими нужные. Затем установи компоненты для сборки. Пакеты и принятые лицензии сохраняются в `~/Android/Sdk`. [Справка по sdkmanager](https://developer.android.com/tools/sdkmanager).
-
-```sh
-STO_ANDROID_SDK="$HOME/Android/Sdk"
-STO_SDKMANAGER="$STO_ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager"
-
-"$STO_SDKMANAGER" --sdk_root="$STO_ANDROID_SDK" --licenses
-"$STO_SDKMANAGER" --sdk_root="$STO_ANDROID_SDK" \
-  'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006' platform-tools
-```
-
-Из корня репозитория установи зависимости приложения по `package-lock.json`. Команда заполняет `frontend/mobile/node_modules` и может обновить локальный кэш npm.
-
-```sh
-npm ci --prefix frontend/mobile
+make mobile-deps
 ```
 
 ### 3. Подними сервер СТО и проверь доступ из Windows
@@ -93,41 +76,34 @@ curl.exe -i http://127.0.0.1/api/orders
 
 ### 4. Собери APK и установи его на эмулятор
 
-Из корня репозитория перейди в `frontend/mobile`. Expo создаст локальный Android-проект в `android/`, а Gradle соберёт APK и при необходимости загрузит зависимости в свой кэш. При первой сборке Android Gradle Plugin может установить CMake в Linux SDK, используя принятые на шаге 2 лицензии. Параметр `x86_64` соответствует системному образу эмулятора. [Установка NDK и CMake](https://developer.android.com/studio/projects/install-ndk).
+Собрать APK можно сразу после подготовки инструментов на шаге 2, пока эмулятор и стенд выключены. Эмулятор понадобится для установки, а стенд — для проверки входа.
+
+`make mobile-build` вызывает Expo для генерации `frontend/mobile/android/` и собирает debug APK для `x86_64` через Gradle. Цель также заменяет Foojay 0.5.0 на 1.0.0 в локальной зависимости React Native 0.85.3, чтобы Gradle 9.3.1 не падал на `IBM_SEMERU`. При первой сборке Gradle может дополнительно установить Build-Tools 35.0.0 и CMake 3.22.1. [Журнал изменений Foojay](https://github.com/gradle/foojay-toolchains/blob/main/CHANGELOG.md) · [Установка NDK и CMake](https://developer.android.com/studio/projects/install-ndk).
 
 ```sh
-cd frontend/mobile
-npx --no-install expo prebuild --platform android --no-install
-ANDROID_HOME="$HOME/Android/Sdk" ./android/gradlew -p android :app:assembleDebug \
-  -PreactNativeArchitectures=x86_64
+make mobile-build
 ```
 
-После сообщения `BUILD SUCCESSFUL` передай APK эмулятору через Windows ADB из того же каталога. `wslpath -w` преобразует путь к файлу в формат, доступный программе Windows. Подставь путь к ADB и идентификатор, проверенные на первом шаге. Успешная установка вернёт `Success`.
+После сообщения `BUILD SUCCESSFUL` установи APK на запущенный эмулятор. Цель передаёт Windows ADB путь к APK через `wslpath -w`. Ожидаемые результаты — `Success` и путь к установленному `base.apk`.
 
 ```sh
-STO_WINDOWS_ADB='/mnt/c/Users/<имя>/AppData/Local/Android/Sdk/platform-tools/adb.exe'
-STO_EMULATOR='emulator-5554'
-"$STO_WINDOWS_ADB" -s "$STO_EMULATOR" install -r \
-  "$(wslpath -w "$PWD/android/app/build/outputs/apk/debug/app-debug.apk")"
+make mobile-install
 ```
 
 ### 5. Запусти Metro и открой приложение
 
-В отдельном терминале WSL из `frontend/mobile` запусти Metro на порту 8081 и оставь терминал открытым.
+В отдельном терминале WSL из корня проекта запусти Metro на порту 8081 и оставь терминал открытым.
 
 ```sh
-npx --no-install expo start --dev-client --localhost --port 8081
+make mobile-metro
 ```
 
 В PowerShell выполни `curl.exe -fsS http://127.0.0.1:8081/status`. Ответ `packager-status:running` подтверждает, что Metro в WSL доступен из Windows. Если ответа нет, проверь, что Expo запустился на порту 8081 и этот порт доступен через localhost Windows. Дальше ADB будет использовать именно это подключение. [Доступ к приложениям WSL из Windows](https://learn.microsoft.com/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost).
 
-Вернись в терминал WSL, где выполнялась установка. `adb reverse` соединяет порт 8081 эмулятора с портом 8081 Windows. Команда `am start` открывает установленное приложение и передаёт ему адрес Metro со стороны эмулятора.
+Вернись в терминал WSL, где выполнялась установка. `make mobile-open` соединяет порт 8081 эмулятора с портом 8081 Windows через `adb reverse`, затем открывает приложение с адресом Metro.
 
 ```sh
-"$STO_WINDOWS_ADB" -s "$STO_EMULATOR" reverse tcp:8081 tcp:8081
-"$STO_WINDOWS_ADB" -s "$STO_EMULATOR" shell am start -a android.intent.action.VIEW \
-  -d 'exp+sto-engineer://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081' \
-  ru.sto.engineer
+make mobile-open
 ```
 
 ### 6. Проверь вход инженера
@@ -136,11 +112,23 @@ npx --no-install expo start --dev-client --localhost --port 8081
 
 ## Повторный запуск
 
-Если APK уже установлен, при необходимости подними стенд и повтори запуск Metro и подключение приложения из шага 5. После перезапуска эмулятора заново выполни `adb reverse`. Изменения TypeScript подхватывает Metro. После изменения нативной зависимости или Android-конфигурации повтори сборку и установку из шага 4. [Как работает development-сборка Expo](https://docs.expo.dev/develop/development-builds/use-development-builds/).
+Если APK уже установлен, при необходимости подними стенд через `make up`, а Metro через `make mobile-metro`. Открой приложение через `make mobile-open`. Повтори эту команду после перезапуска эмулятора. Изменения TypeScript подхватывает Metro. После изменения нативной зависимости или Android-конфигурации повтори `make mobile-build` и `make mobile-install`. [Как работает development-сборка Expo](https://docs.expo.dev/develop/development-builds/use-development-builds/).
 
-`make mobile` запускает `expo start --android`. Эта цель подходит для повторного запуска, когда Expo сам видит эмулятор через ADB. Для Pixel в Windows с Expo в WSL используй явный запуск Metro и команды Windows ADB из шага 5. APK собирается и устанавливается командами шага 4.
+`make mobile` запускает Metro и автоматически открывает приложение, когда Expo сам видит устройство через ADB. Для Pixel в Windows с Expo в WSL используй `make mobile-metro` и `make mobile-open`.
 
 Для физического устройства задай `EXPO_PUBLIC_API_URL` в `frontend/mobile/.env.local` с LAN-адресом компьютера и префиксом `/api`. Для веба `make web` направляет `/api` в локальный nginx по `http://127.0.0.1`. При другом порте задай `STO_NGINX_ORIGIN` при запуске веба.
+
+## Настройки, которые меняют вместе
+
+`MOBILE_ADB`, `MOBILE_DEVICE` и `MOBILE_SDK` можно подставить под свою машину в окружении или в вызове `make`. Перед изменением настроек ниже попроси агента найти их использования по всему репозиторию, сверить связанные файлы и проверить затронутый сценарий.
+
+| Настройка | Что проверить перед изменением |
+|---|---|
+| Expo, React Native, Gradle и версии Android SDK | Сверь lock-файл, сгенерированный Gradle Wrapper, компоненты в `mobile-sdk` и локальное исправление Foojay в `mobile-build`. Сохрани явный `--dev-client` в npm-сценарии `android`: Expo prebuild заменяет короткую форму `expo start --android` на `expo run:android`, меняя смысл `make mobile`. [package.json](package.json) · [package-lock.json](package-lock.json) · [установка SDK](scripts/install-sdk.sh) · [Makefile](../../Makefile) |
+| `x86_64` и путь к APK | Сверь архитектуру эмулятора с `-PreactNativeArchitectures`. Если поменялся вариант сборки или путь к APK, обнови `MOBILE_APK` и команду установки. [Makefile](../../Makefile) |
+| `ru.sto.engineer` и `sto-engineer` | `android.package` используется в проверке установки, открытии приложения и настройках Firebase. Из `slug` Expo создаёт схему `exp+sto-engineer`, на которую ссылается `mobile-open`. После изменения пересобери APK. [app.json](app.json) · [Makefile](../../Makefile) · [ADR-045](../../stuff/adr/architecture/ADR-045-android-push.md) |
+| Порт Metro `8081` | Сверь запуск Metro, оба конца `adb reverse`, адрес в ссылке Expo и проверку из PowerShell. В режиме запуска сервисов на хосте этот же порт занимает Users. [Makefile](../../Makefile) · [Адреса и порты стенда](../../stuff/RUNNING.md#4-адреса-и-порты) |
+| Адрес API и префикс `/api` | Сверь адрес по умолчанию и `EXPO_PUBLIC_API_URL` с публикацией порта nginx, маршрутом до Gateway и запросами из эмулятора. [Клиент API](common/api/controller.ts) · [Docker Compose](../../docker-compose.yml) · [nginx](../../deploy/nginx/nginx.conf) · [ADR-038](../../stuff/adr/infrastructure/ADR-038-docker-compose-nginx.md) |
 
 ## Уведомления Android
 

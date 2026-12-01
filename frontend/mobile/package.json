@@ -3,7 +3,7 @@
   "private": true,
   "main": "index.ts",
   "scripts": {
-    "android": "expo start --android",
+    "android": "expo start --android --dev-client",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

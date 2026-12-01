@@ -15,7 +15,9 @@
 # Веб на хосте: make web          Next.js dev server (после установки зависимостей)
 # Сборка веба:  make build-web    Production-сборка Next.js через Webpack
 # Android (WSL + Windows): frontend/mobile/README.md
-#   make mobile-sdk MOBILE_SDK_ARCHIVE=/path/tools.zip MOBILE_SDK_SHA256=<sha256>
+#   Настройки машины: frontend/mobile/.env.wsl.local
+#   make mobile-devices          список устройств Windows ADB
+#   make mobile-sdk              установить Linux SDK
 #   make mobile-deps             зависимости по lock-файлу
 #   make mobile-build            development APK для x86_64
 #   make mobile-install          установить APK на выбранный эмулятор
@@ -46,15 +48,16 @@ SVC   ?=
 WEB_PORT ?= 3001
 INFRA := users-db orders-db inventory-db rabbitmq gotenberg
 
-# Пути задаются в WSL. MOBILE_ADB можно указать полным путём к adb.exe.
+# Локальные настройки задаются в WSL, по образцу frontend/mobile/.env.wsl.example.
 # Перед изменением порта или параметров сборки см. «Настройки, которые меняют вместе»
 # в frontend/mobile/README.md.
+MOBILE_DIR := frontend/mobile
+-include $(MOBILE_DIR)/.env.wsl.local
 MOBILE_SDK         ?= $(HOME)/Android/Sdk
 MOBILE_SDK_ARCHIVE ?=
 MOBILE_SDK_SHA256  ?=
 MOBILE_ADB         ?= adb.exe
 MOBILE_DEVICE      ?= emulator-5554
-MOBILE_DIR         := frontend/mobile
 MOBILE_APK         := $(MOBILE_DIR)/android/app/build/outputs/apk/debug/app-debug.apk
 MOBILE_METRO_PORT  := 8081
 export MOBILE_SDK MOBILE_SDK_ARCHIVE MOBILE_SDK_SHA256 MOBILE_ADB MOBILE_DEVICE
@@ -78,7 +81,7 @@ RUN_ENV_inventory := HTTP_ADDR=127.0.0.1:8083 \
 	RABBITMQ_URL="$(AMQP_URL)"
 
 .PHONY: generate generate-frontend-api build build-web test lint up infra stop logs ps down run dev web mobile
-.PHONY: mobile-sdk mobile-deps mobile-build mobile-install mobile-metro mobile-open
+.PHONY: mobile-devices mobile-sdk mobile-deps mobile-build mobile-install mobile-metro mobile-open
 
 # sqlc — модули с sqlc.yaml; oapi-codegen — модули с oapi-codegen.yaml
 # (конфиг генерации по своей части api/openapi.yaml, ADR-028).
@@ -123,6 +126,10 @@ build-web:
 
 mobile:
 	npm --prefix $(MOBILE_DIR) run android
+
+# Показывает идентификаторы устройств, которые можно указать в MOBILE_DEVICE.
+mobile-devices:
+	"$$MOBILE_ADB" devices -l
 
 # Устанавливает Linux SDK в WSL с интерактивным подтверждением лицензий.
 # https://developer.android.com/tools/sdkmanager

@@ -6,25 +6,23 @@
 
 Windows запускает виртуальный телефон. В WSL собираем APK, запускаем Metro для загрузки кода экранов и поднимаем сервер СТО для входа и работы с заказами. Цели `make` запускай из корня репозитория в WSL. [Makefile](../../Makefile).
 
-### 1. Запусти эмулятор и проверь ADB
+### 1. Настрой Windows ADB для этой машины
 
 В Android Studio на Windows открой Device Manager, создай или запусти виртуальное устройство и дождись домашнего экрана Android. Для приёмки используем Pixel 10 Pro с образом `x86_64`.
 
-В WSL укажи путь к `adb.exe` из Windows Android SDK. Путь к SDK можно посмотреть в Android Studio в SDK Manager. В примере замени `<имя>` на имя пользователя Windows.
+Один раз скопируй шаблон. В `frontend/mobile/.env.wsl.local` запиши полный путь к `adb.exe` в формате WSL. Каталог Windows SDK указан в Android Studio в **SDK Manager → Android SDK Location**. Makefile читает локальный файл при запуске из корня проекта. [Шаблон настроек](.env.wsl.example).
 
 ```sh
-export MOBILE_ADB='/mnt/c/Users/<имя>/AppData/Local/Android/Sdk/platform-tools/adb.exe'
-"$MOBILE_ADB" devices -l
+cp -n frontend/mobile/.env.wsl.example frontend/mobile/.env.wsl.local
 ```
 
-В списке должна быть строка вроде `emulator-5554 device`. Подставь идентификатор из первого столбца и проверь архитектуру. Для приведённой ниже команды сборки ожидается `x86_64`. Если эмуляторов несколько, используй идентификатор нужного устройства во всех командах установки и запуска.
+При первом запуске или при смене эмулятора выведи список устройств.
 
 ```sh
-export MOBILE_DEVICE='emulator-5554'
-"$MOBILE_ADB" -s "$MOBILE_DEVICE" shell getprop ro.product.cpu.abi
+make mobile-devices
 ```
 
-Цели `mobile-install` и `mobile-open` прочитают эти переменные из того же терминала. В другом терминале задай их заново или передай в вызове `make`. Если значения не заданы, Makefile использует `adb.exe` из `PATH` и устройство `emulator-5554`.
+Скопируй первый столбец строки со статусом `device` в `MOBILE_DEVICE`. Например, для строки `emulator-5554 device product:sdk_gphone64_x86_64 ...` запиши `MOBILE_DEVICE=emulator-5554`. `make mobile-install` и `make mobile-open` используют выбранный ID. Локальный файл игнорируется Git.
 
 ### 2. Подготовь инструменты сборки в WSL
 
@@ -40,15 +38,13 @@ make --version
 docker compose version
 ```
 
-Скачай Linux-архив **Command line tools only** в доступный из WSL каталог. Подставь путь к архиву и SHA-256 со страницы загрузки. Цель сверит сумму, распакует архив через `jar`, затем предложит принять лицензии и установит компоненты SDK. [Загрузка Android Command-line Tools](https://developer.android.com/studio#command-line-tools-only).
+Скачай Linux-архив **Command line tools only** в доступный из WSL каталог. Запиши путь к архиву и SHA-256 со страницы загрузки в `MOBILE_SDK_ARCHIVE` и `MOBILE_SDK_SHA256` в `frontend/mobile/.env.wsl.local`. Цель сверит сумму, распакует архив через `jar`, затем предложит принять лицензии и установит компоненты SDK. [Загрузка Android Command-line Tools](https://developer.android.com/studio#command-line-tools-only).
 
 ```sh
-make mobile-sdk \
-  MOBILE_SDK_ARCHIVE='/путь/к/commandlinetools-linux-…_latest.zip' \
-  MOBILE_SDK_SHA256='<SHA-256 со страницы Google>'
+make mobile-sdk
 ```
 
-Если `sdkmanager` уже установлен в `~/Android/Sdk/cmdline-tools/latest/bin/`, достаточно `make mobile-sdk`. Для другого каталога SDK задай абсолютный путь в `MOBILE_SDK` при установке и сборке. [Справка по sdkmanager](https://developer.android.com/tools/sdkmanager).
+Если `sdkmanager` уже установлен в `~/Android/Sdk/cmdline-tools/latest/bin/`, поля архива можно оставить пустыми. Для другого каталога SDK запиши абсолютный путь в `MOBILE_SDK` в том же файле. [Справка по sdkmanager](https://developer.android.com/tools/sdkmanager).
 
 Установи зависимости приложения по `package-lock.json`. Цель заполняет `frontend/mobile/node_modules` и может обновить кэш npm. Повторяй её после изменения lock-файла.
 
@@ -58,11 +54,27 @@ make mobile-deps
 
 ### 3. Подними сервер СТО и проверь доступ из Windows
 
+Если Docker установлен как служба внутри WSL, проверь её через `systemctl is-active docker`. При ответе `inactive` запусти `sudo systemctl start docker` в своём терминале WSL и введи пароль там, если система его запросит.
+
 Подготовь корневой `.env` и запусти стенд из корня репозитория. Цель собирает образы и запускает контейнеры. При первом запуске могут создаться тома и примениться миграции. [Настройка стенда](../../stuff/RUNNING.md#2-первая-настройка-один-раз).
 
 ```sh
 make up
 ```
+
+#### Сервисы стенда
+
+`make up` поднимает стандартный набор Compose. Для входа приложение идёт через `nginx → gateway → users → users-db`. Сразу после входа пул заявок обращается также к `orders`. Для приёмки оставь запущенным весь набор.
+
+| Для чего | Контейнеры |
+|---|---|
+| Вход в API, авторизация и профиль | `nginx`, `gateway`, `users`, `users-db` |
+| Пул заявок, заказы, приём и карточки автомобилей | `orders`, `orders-db`, `vehicle`, `vehicle-db` |
+| Каталоги товаров и услуг | `inventory`, `inventory-db`, `services`, `services-db` |
+| Чат | `chat`, `chat-db` |
+| Очереди, формирование PDF и веб-интерфейс за тем же nginx | `rabbitmq`, `gotenberg`, `web` |
+
+Metro запускается отдельно в WSL, эмулятор — в Windows. Для перечисленных сценариев достаточно стандартного профиля Compose. [Зависимости Compose](../../docker-compose.yml) · [Маршруты Gateway](../../gateway/internal/routes.go).
 
 В PowerShell проверь запрос к защищённому маршруту без входа.
 
@@ -100,7 +112,7 @@ make mobile-metro
 
 В PowerShell выполни `curl.exe -fsS http://127.0.0.1:8081/status`. Ответ `packager-status:running` подтверждает, что Metro в WSL доступен из Windows. Если ответа нет, проверь, что Expo запустился на порту 8081 и этот порт доступен через localhost Windows. Дальше ADB будет использовать именно это подключение. [Доступ к приложениям WSL из Windows](https://learn.microsoft.com/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost).
 
-Вернись в терминал WSL, где выполнялась установка. `make mobile-open` соединяет порт 8081 эмулятора с портом 8081 Windows через `adb reverse`, затем открывает приложение с адресом Metro.
+Открой приложение из другого терминала WSL в корне проекта. `make mobile-open` берёт ID из `.env.wsl.local`, соединяет порт 8081 эмулятора с портом 8081 Windows через `adb reverse` и открывает приложение с адресом Metro.
 
 ```sh
 make mobile-open
@@ -108,19 +120,45 @@ make mobile-open
 
 ### 6. Проверь вход инженера
 
-На эмуляторе дождись экрана входа и используй локальную учётку инженера. Успешная проверка — приложение открывает список заказов и показывает данные или пустое состояние без ошибки запроса. Если экран входа появился, а запросы не проходят, проверь доступность API по адресу `http://10.0.2.2/api/orders` в браузере эмулятора. Ответ HTTP 401 без сессии ожидаем. [Данные для локальной проверки](../../stuff/RUNNING.md#6-ручная-проверка-api-curl).
+При первом открытии Expo может показать подсказку Developer Menu. Нажми **Continue**, затем закрой меню кнопкой **Close**. Дождись экрана «Вход инженера» и используй локальную учётку инженера. Успешная проверка — приложение открывает список заказов и показывает данные или пустое состояние без ошибки запроса. Если экран входа появился, а запросы не проходят, проверь доступность API по адресу `http://10.0.2.2/api/orders` в браузере эмулятора. Ответ HTTP 401 без сессии ожидаем. [Данные для локальной проверки](../../stuff/RUNNING.md#6-ручная-проверка-api-curl).
 
 ## Повторный запуск
 
-Если APK уже установлен, при необходимости подними стенд через `make up`, а Metro через `make mobile-metro`. Открой приложение через `make mobile-open`. Повтори эту команду после перезапуска эмулятора. Изменения TypeScript подхватывает Metro. После изменения нативной зависимости или Android-конфигурации повтори `make mobile-build` и `make mobile-install`. [Как работает development-сборка Expo](https://docs.expo.dev/develop/development-builds/use-development-builds/).
+Если APK уже установлен и машина настроена, порядок такой.
+
+1. Запусти Pixel в Android Studio. Если выбрал другой эмулятор или ADB выдал ошибку о недоступном устройстве, выполни `make mobile-devices` и обнови `MOBILE_DEVICE`.
+2. Если Docker или стенд остановлены, запусти Docker в WSL и выполни `make up`. Уже работающий стенд можно использовать повторно.
+3. Если Metro остановлен, выполни `make mobile-metro` в отдельном терминале WSL и оставь его открытым.
+4. Выполни `make mobile-open` из корня в другом терминале. После перезапуска эмулятора повтори эту команду, чтобы восстановить перенаправление порта.
+
+| Когда | Что повторить |
+|---|---|
+| Новая машина | Настроить `.env.wsl.local` и корневой `.env`, выполнить `make mobile-sdk`, `make mobile-deps`, `make mobile-build` и `make mobile-install`. |
+| Новый эмулятор | Уточнить ID через `make mobile-devices`, обновить `MOBILE_DEVICE` и установить готовый APK через `make mobile-install`. |
+| Изменился lock-файл | Выполнить `make mobile-deps`. Если изменились нативные зависимости, собрать и установить APK. |
+| Изменилась Android-конфигурация или нативный код | Выполнить `make mobile-build` и `make mobile-install`. Если сборка требует новую версию SDK, сначала обновить компоненты. |
+| Изменились TypeScript, экраны или стили | Сохранить файл при запущенном Metro. |
 
 `make mobile` запускает Metro и автоматически открывает приложение, когда Expo сам видит устройство через ADB. Для Pixel в Windows с Expo в WSL используй `make mobile-metro` и `make mobile-open`.
 
 Для физического устройства задай `EXPO_PUBLIC_API_URL` в `frontend/mobile/.env.local` с LAN-адресом компьютера и префиксом `/api`. Для веба `make web` направляет `/api` в локальный nginx по `http://127.0.0.1`. При другом порте задай `STO_NGINX_ORIGIN` при запуске веба.
 
+## Правки экранов и результат сборки
+
+Код приложения находится в `frontend/mobile/`. Навигация и сборка экранов — в `App.tsx`, интерфейс сценария — в `features/<сценарий>/view.tsx`, запросы — в `controller.ts`, поля и валидация — в `form.ts` или `form.tsx`, если у экрана есть форма. Общий код Android находится в `frontend/mobile/common/`. Например, надпись «Пул заявок» меняется в [экране пула](features/pool/view.tsx).
+
+Оставь `make mobile-metro` запущенным и сохрани правку в редакторе. Fast Refresh отправит обновление в приложение, и экран изменится на Pixel через несколько секунд. Если правка не появилась, проверь **Fast Refresh** в меню разработчика или нажми `r` в интерактивном терминале Metro для полной перезагрузки приложения. [Fast Refresh в React Native](https://reactnative.dev/docs/fast-refresh) · [Клавиши Expo CLI](https://docs.expo.dev/more/expo-cli/#develop).
+
+| Что проверяем | Где увидеть результат |
+|---|---|
+| Metro запущен | В терминале `make mobile-metro` видно `Waiting on http://localhost:8081`. Из Windows `/status` возвращает `packager-status:running`. |
+| JavaScript загружен | После открытия приложения терминал Metro пишет `Android Bundled … index.ts`, а Pixel показывает экран приложения. Ошибки сборки JavaScript появляются в терминале Metro и на эмуляторе. Подробный журнал Expo — `frontend/mobile/.expo/dev/logs/start.log`. |
+| Нативный APK собран | В терминале `make mobile-build` Gradle пишет `BUILD SUCCESSFUL`. Файл появляется по пути `frontend/mobile/android/app/build/outputs/apk/debug/app-debug.apk`. |
+| APK установлен на выбранный эмулятор | В терминале `make mobile-install` ADB печатает `Success` и путь к установленному `base.apk`. |
+
 ## Настройки, которые меняют вместе
 
-`MOBILE_ADB`, `MOBILE_DEVICE` и `MOBILE_SDK` можно подставить под свою машину в окружении или в вызове `make`. Перед изменением настроек ниже попроси агента найти их использования по всему репозиторию, сверить связанные файлы и проверить затронутый сценарий.
+`MOBILE_ADB`, `MOBILE_DEVICE` и `MOBILE_SDK` относятся к локальному окружению. Для обычного запуска храни их в `.env.wsl.local`. Перед изменением настроек ниже попроси агента найти их использования по всему репозиторию, сверить связанные файлы и проверить затронутый сценарий.
 
 | Настройка | Что проверить перед изменением |
 |---|---|

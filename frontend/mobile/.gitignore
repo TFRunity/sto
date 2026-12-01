@@ -3,4 +3,5 @@
 /dist/
 /android/
 /.env.local
+/.env.wsl.local
 /google-services.json

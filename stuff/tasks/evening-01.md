@@ -12,7 +12,8 @@
 - [x] Проверить подключение к эмулятору через ADB из WSL. Windows `adb.exe`, вызванный из WSL, видит `emulator-5554` в статусе `device`.
 - [x] Собрать Android development APK приложения инженера для `x86_64` в WSL.
 - [x] Установить APK на эмулятор Windows. Установка через Windows ADB вернула `Success`, а `pm path ru.sto.engineer` подтвердил наличие пакета на `emulator-5554`.
-- [ ] Поднять API через nginx, запустить Metro в WSL и проверить вход через Gateway. См. [запуск проекта](../RUNNING.md) и [Android README](../../frontend/mobile/README.md).
+- [x] Запустить Metro в WSL через `make mobile-metro` и открыть приложение через `make mobile-open`. Windows получила `packager-status:running`; Pixel загрузил экран «Вход инженера».
+- [ ] Поднять API через nginx и проверить вход через Gateway. Служба Docker в WSL остановлена, а её запуск требует интерактивного sudo. См. [запуск проекта](../RUNNING.md) и [Android README](../../frontend/mobile/README.md).
 - [x] Проверить доступность веба через nginx перед приёмкой клиента и директора. `/login` вернул HTTP 200 из Windows и WSL. Gateway вернул ожидаемый HTTP 401 на `/api/orders` без авторизации.
 
 Ранее эмулятор `emulator-5554` загрузился, Metro ответил на `/status` из WSL и Windows. Установлены npm-зависимости и добавлен `expo-dev-client`. Linux Android SDK установлен в WSL после проверки SHA-256 архива. Expo сгенерировал Android-проект. Первую сборку остановила ошибка `IBM_SEMERU` из-за несовместимости Foojay 0.5.0 с Gradle 9.3.1. После локального обновления Foojay до 1.0.0 Gradle завершился с `BUILD SUCCESSFUL`. Проверены пакет `ru.sto.engineer`, архитектура `x86_64` и подпись [app-debug.apk](../../frontend/mobile/android/app/build/outputs/apk/debug/app-debug.apk). [Android README](../../frontend/mobile/README.md#первый-запуск-в-wsl-с-эмулятором-windows).

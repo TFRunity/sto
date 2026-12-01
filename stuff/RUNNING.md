@@ -319,4 +319,4 @@ make up                          # заново: миграции и seed при
 | `make ps` | статус контейнеров |
 | `make down` | остановить и удалить контейнеры |
 | `make mobile-sdk`, `make mobile-deps`, `make mobile-build` | подготовить SDK и зависимости, собрать APK |
-| `make mobile-install`, `make mobile-metro`, `make mobile-open` | установить APK и подключить приложение к Metro по [инструкции Android](../frontend/mobile/README.md#первый-запуск-в-wsl-с-эмулятором-windows) |
+| `make mobile-devices`, `make mobile-install`, `make mobile-metro`, `make mobile-open` | найти ID эмулятора, установить APK и подключить приложение к Metro по [инструкции Android](../frontend/mobile/README.md#первый-запуск-в-wsl-с-эмулятором-windows) |

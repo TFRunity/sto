@@ -1,6 +1,12 @@
 # Корневой Makefile монорепо (ADR-014, ADR-036, I-08).
 # Те же цели вызывает CI — локальная проверка и CI не расходятся.
 #
+# Источники переменных окружения зависят от цели.
+#   .env в корне — Docker Compose читает его при запуске из корня,
+#   а цели run, dev и dev-up загружают его в оболочку перед запуском сервиса.
+#   frontend/mobile/.env.wsl.local — Make подключает его через -include,
+#   если файл существует. Здесь задаются MOBILE_ADB, MOBILE_DEVICE и MOBILE_METRO_PORT.
+#
 # Один модуль:  make test MODULE=orders
 # Все модули:   make test
 #
@@ -15,7 +21,6 @@
 # Веб на хосте: make web          Next.js dev server (после установки зависимостей)
 # Сборка веба:  make build-web    Production-сборка Next.js через Webpack
 # Android (WSL + Windows): frontend/mobile/README.md
-#   Настройки машины: frontend/mobile/.env.wsl.local
 #   make mobile-devices          список устройств Windows ADB
 #   make mobile-sdk              установить Linux SDK
 #   make mobile-deps             зависимости по lock-файлу

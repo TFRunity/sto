@@ -1,5 +1,6 @@
+export { russianPhonePlaceholder } from "@shared/phone/utils";
+
 export const russianPhoneMask = "+{7} (000) 000-00-00";
-export const russianPhonePlaceholder = "+7 (___) ___-__-__";
 
 const plateLetter = /[АВЕКМНОРСТУХ]/;
 const vinCharacter = /[A-HJ-NPR-Z0-9]/;

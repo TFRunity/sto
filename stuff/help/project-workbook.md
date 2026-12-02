@@ -8,12 +8,12 @@
 
 | Что хочешь узнать | Куда идти |
 | --- | --- |
-| Какие поля принимает запрос и что приходит в ответ | [Общий OpenAPI](../api/openapi.yaml). Найди путь и посмотри `operationId`. По нему проще найти Go-метод. |
-| Кто может вызвать маршрут | [Gateway](../gateway/internal/routes.go). Снаружи путь начинается с `/api`. Gateway снимает этот префикс. |
+| Какие поля принимает запрос и что приходит в ответ | [Общий OpenAPI](../../api/openapi.yaml). Найди путь и посмотри `operationId`. По нему проще найти Go-метод. |
+| Кто может вызвать маршрут | [Gateway](../../gateway/internal/routes.go). Снаружи путь начинается с `/api`. Gateway снимает этот префикс. |
 | Что сервис читает или пишет | `queries/` внутри сервиса. Строка `-- name:` над запросом задаёт имя Go-метода. |
 | Какие таблицы, колонки и ограничения есть в базе | `migrations/` внутри сервиса. |
 | Почему сделали именно так | [Индекс архитектурных решений](../adr/README.md) · [Общие правила проекта](../decisions/pattern-decisions-v1.md) |
-| Как запустить проект, генерацию или тесты | [Запуск](../RUNNING.md) · [Генерация](../adr/help/generate.md) · [Тесты](../adr/help/tests.md) · [Правила запуска команд](../AGENTS.md) |
+| Как запустить проект, генерацию или тесты | [Запуск](../RUNNING.md) · [Генерация](../adr/help/generate.md) · [Тесты](../adr/help/tests.md) · [Правила запуска команд](../../AGENTS.md) |
 
 ## Как подготовить новый маршрут к генерации
 
@@ -24,32 +24,32 @@
    Что получит клиент при ошибке? Для claim нужны статус заказа, ответственный
    и список исполнителей. Они уже есть. Если для другой задачи понадобится
    колонка, добавлю новую миграцию и учту старые строки.
-   [Миграция Orders](../orders/migrations/00001_orders.sql)
+   [Миграция Orders](../../orders/migrations/00001_orders.sql)
 2. **Описываю маршрут в OpenAPI.** У claim есть метод `PATCH`, ID в пути,
    возможные ответы, тег `orders` и `operationId: claimOrder`. По тегу
    генератор выбирает сервис, а по `operationId` называет Go-метод.
    Смотрю в Gateway, проходит ли запрос с нужной ролью. Здесь правило для
    инженера уже есть.
-   [OpenAPI](../api/openapi.yaml) · [Настройки генератора](../orders/oapi-codegen.yaml) · [Gateway](../gateway/internal/routes.go)
+   [OpenAPI](../../api/openapi.yaml) · [Настройки генератора](../../orders/oapi-codegen.yaml) · [Gateway](../../gateway/internal/routes.go)
 3. **Готовлю SQL.** Один запрос назначает ответственного, второй добавляет
    его в список исполнителей. У первого стоит `:execrows`, чтобы Go узнал,
    сколько строк изменилось. Ноль строк — повод выяснить, существует ли
    заказ и можно ли его взять. Оба запроса записи выполняются в одной
    транзакции.
-   [SQL Orders](../orders/queries/orders.sql)
+   [SQL Orders](../../orders/queries/orders.sql)
 4. **Выбираю команду из корня.** Для этого примера подходит
    `make generate MODULE=orders`. Make запускает sqlc, затем oapi-codegen.
    sqlc читает миграции и запросы, обновляет `orders/internal/db/`.
    oapi-codegen читает OpenAPI, обновляет `orders/internal/api/api.gen.go`.
    Генерация пишет Go-файлы. База и Docker для неё не нужны. Как агент я
    запускаю команду после твоего разрешения.
-   [Makefile](../Makefile)
+   [Makefile](../../Makefile)
 5. **Смотрю, что получилось.** В HTTP-адаптере ищу сигнатуру хендлера
    `ClaimOrder`, в SQL-адаптере — запрос `ClaimOrder` с результатом
    `(int64, error)`. Если тип удивил, возвращаюсь к YAML или SQL и правлю
    источник. Тебе передаю сигнатуру хендлера, запросы и ожидаемые ответы.
    Дальше ты связываешь их Go-кодом.
-   [HTTP-адаптер](../orders/internal/api/api.gen.go) · [SQL-адаптер](../orders/internal/db/orders.sql.go)
+   [HTTP-адаптер](../../orders/internal/api/api.gen.go) · [SQL-адаптер](../../orders/internal/db/orders.sql.go)
 
 **Твоя очередь.** На бумаге подготовь `GET /vehicles` со списком машин
 текущего клиента. Запиши имя операции, имя SQL-запроса, фильтр и команду
@@ -65,7 +65,7 @@
 `vehicleRoles`. Команда — `make generate MODULE=vehicle`. После неё
 в Go появятся метод хендлера `ListVehicles` и SQL-метод, который возвращает
 срез и ошибку. Для клиента пустой список должен выглядеть как `[]`.
-[Таблица ТС](../vehicle/migrations/00001_vehicles.sql) · [SQL Vehicle](../vehicle/queries/vehicles.sql)
+[Таблица ТС](../../vehicle/migrations/00001_vehicles.sql) · [SQL Vehicle](../../vehicle/queries/vehicles.sql)
 
 </details>
 
@@ -76,7 +76,7 @@
 если последовательно отправить `a123bc77` и `А123ВС77` для двух новых машин.
 
 Где копать. Начни с `CreateVehicle` и перейди в `prepareVehicleDetails`.
-[Хендлер](../vehicle/internal/handler.go) · [Нормализация](../vehicle/internal/vehicle.go) · [Миграция](../vehicle/migrations/00001_vehicles.sql)
+[Хендлер](../../vehicle/internal/handler.go) · [Нормализация](../../vehicle/internal/vehicle.go) · [Миграция](../../vehicle/migrations/00001_vehicles.sql)
 
 <details>
 <summary>Сверить ответ</summary>
@@ -94,7 +94,7 @@ ID владельца приходит из идентичности в конт
 трёх случаев: машина своя, машина чужая, Vehicle недоступен.
 
 Где копать. Открой `createServiceBooking`, затем `requireVehicleOwner`.
-[Хендлер заявки](../orders/internal/order/booking.go) · [Вызов Vehicle](../orders/internal/order/vehicle.go)
+[Хендлер заявки](../../orders/internal/order/booking.go) · [Вызов Vehicle](../../orders/internal/order/vehicle.go)
 
 <details>
 <summary>Сверить ответ</summary>
@@ -114,7 +114,7 @@ Orders берёт ID клиента из контекста, ID машины и�
 прошло, а добавление исполнителя вернуло ошибку?
 
 Где копать. Найди `claim` в репозитории, потом два запроса из этого метода.
-[Репозиторий](../orders/internal/order/repository.go) · [SQL](../orders/queries/orders.sql)
+[Репозиторий](../../orders/internal/order/repository.go) · [SQL](../../orders/queries/orders.sql)
 
 <details>
 <summary>Сверить ответ</summary>
@@ -126,7 +126,9 @@ Orders берёт ID клиента из контекста, ID машины и�
 
 </details>
 
-## 4. Разложи оплату по шагам
+## 4. Разложи прежнюю сагу оплаты по шагам
+
+Упражнение про обработку старых попыток при переходе. В текущем сценарии клиент получает HTTP 200, а оплата сохраняется при отказе склада. [ADR-043](../adr/architecture/ADR-043-manual-payment-stock-gate.md).
 
 Нарисуй три колонки: Orders, RabbitMQ, Inventory. Проведи оплату заказа
 с одной позицией от HTTP 202 до подтверждения. Потом поменяй одно условие:
@@ -134,7 +136,7 @@ Inventory списал товар, но успех пришёл после де�
 в работу и кто возвращает товар?
 
 Где копать. Проследи `StartPayment`, отправку из outbox и `RunDeadlines`.
-[Старт](../orders/internal/saga/handler.go) · [Отправка](../chassis/outbox/outbox.go) · [Дедлайн](../orders/internal/saga/deadline.go) · [Списание и возврат](../inventory/internal/stock/repository.go)
+[Старт](../../orders/internal/saga/handler.go) · [Отправка](../../chassis/outbox/outbox.go) · [Дедлайн](../../orders/internal/saga/deadline.go) · [Списание и возврат](../../inventory/internal/stock/repository.go)
 
 <details>
 <summary>Сверить ответ</summary>
@@ -152,7 +154,7 @@ Inventory списал товар, но успех пришёл после де�
 
 </details>
 
-## 5. Напиши один тест на Go
+## 5. Напиши один тест переходов прежней саги
 
 Вот и код, напарник. Сделай `TestReplyStep` в пакете `saga`. Возьми форму
 таблицы из теста Vehicle. Для начала хватит трёх случаев: успех во время
@@ -160,7 +162,7 @@ Inventory списал товар, но успех пришёл после де�
 
 Где копать. У каждой строки таблицы укажи текущий шаг, событие и ожидаемый
 результат. Для проверки подходит `make test MODULE=orders`.
-[Функция оплаты](../orders/internal/saga/saga.go) · [Тест Vehicle](../vehicle/internal/vehicle_test.go)
+[Функция оплаты](../../orders/internal/saga/saga.go) · [Тест Vehicle](../../vehicle/internal/vehicle_test.go)
 
 <details>
 <summary>Сверить ответ</summary>
@@ -168,6 +170,6 @@ Inventory списал товар, но успех пришёл после де�
 Успех из `verifying_stock` даёт `completed`, отказ — `failed`, повторный
 успех из `completed` даёт пустую строку. Функции хватает двух входных строк.
 Дедлайн проверяется при записи перехода в PostgreSQL.
-[SQL переходов](../orders/queries/saga.sql)
+[SQL переходов](../../orders/queries/saga.sql)
 
 </details>

@@ -3,7 +3,7 @@
 ## Статус
 
 Принято для v3. [ADR-020](ADR-020-responsible-engineer-and-executors.md)
-определяет ответственного инженера, [ADR-018](../../v2/adr/architecture/ADR-018-chat-websocket-exception.md) — транспорт доставки.
+определяет ответственного инженера, [ADR-018](ADR-018-chat-websocket-exception.md) — транспорт доставки.
 
 ## Решение
 
@@ -40,4 +40,4 @@ Gateway проверяет JWT при открытии `GET /api/chat/events` и
 клиент обновляет данные по HTTP. При новом подключении он перечитывает
 список диалогов, открытый диалог и число непрочитанных сообщений.
 
-[OpenAPI](../../../api/openapi.yaml) · [Диаграмма клиента](../../v3/uml/sequence-chat-client.drawio) · [Диаграмма классов](../../uml/class/class-diagram.drawio)
+[OpenAPI](../../../api/openapi.yaml) · [Диаграмма клиента](../../uml/sequence/sequence-chat-client.drawio) · [Диаграмма классов](../../uml/class/class-diagram.drawio)

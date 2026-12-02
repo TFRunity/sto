@@ -4,6 +4,3 @@
 # Личные заметки для Codex (AGENTS.md)
 AGENTS.local.md
 .claude/settings.local.json
-
-# Локальная выгрузка коммитов для ревью первого вечера.
-/review-since-2026-12-01.diff

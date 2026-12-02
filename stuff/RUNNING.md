@@ -240,7 +240,9 @@ SELECT saga_id, state FROM stock_attempts ORDER BY created_at DESC;
 SELECT id, event_type, published FROM outbox ORDER BY created_at DESC LIMIT 10;
 ```
 
-Повторно отправить сообщение из outbox (проверка дубля, вечер 5):
+### Повторно отправить сообщение из outbox
+
+Проверка дубля на локальном стенде. Укажи ID записи команды, которую уже обработали.
 ```sql
 UPDATE outbox SET published = false WHERE id = '<id строки>';
 ```

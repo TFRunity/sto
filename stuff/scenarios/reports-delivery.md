@@ -91,6 +91,6 @@ Users. Если Orders ответил вовремя, а Users пропусти�
 Запоздавший ответ Users с `attempt: 1` подтверждается без записи.
 Ответ Users с `attempt: 2` завершает запрос, даже если его `rows` пуст.
 
-[Исходный sequence Reports v2](../v2/uml/sequence/sequence-report.drawio) ·
+[Исходная sequence Reports](../uml/reference/sequence-report.drawio) ·
 [ADR-005](../adr/architecture/ADR-005-outbox-pattern.md) ·
 [Очереди в Compose](../../docker-compose.yml)

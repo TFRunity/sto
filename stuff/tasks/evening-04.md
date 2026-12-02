@@ -16,4 +16,4 @@
 - [ ] Подключить серверную регистрацию и удаление токенов, маршруты Gateway и отправку уведомлений о новых заявках и сообщениях. Клиентская часть и контракт подготовлены.
 - [ ] Собрать Android development-сборку с FCM. Проверить оба события, переход на нужный экран, отключение уведомлений и истечение сессии при переходе.
 
-[ADR чата](../adr/architecture/ADR-044-order-chat-access.md) · [ADR уведомлений](../adr/architecture/ADR-045-android-push.md) · [Настройка Android](../../frontend/mobile/README.md)
+[Диаграмма чата](../uml/sequence/sequence-chat-client.drawio) · [Транспорт чата](../adr/architecture/ADR-018-chat-websocket-exception.md) · [Доступ к чату](../adr/architecture/ADR-044-order-chat-access.md) · [ADR уведомлений](../adr/architecture/ADR-045-android-push.md) · [Макет чата на вебе](../design/web-general/web-design-extensions.md) · [Макет чата и push на Android](../design/react-native/react-native-design-extensions.md) · [Настройка Android](../../frontend/mobile/README.md)

@@ -93,4 +93,4 @@ The development web client is available at `http://localhost:3001` and sends API
 - [Architecture decision records](stuff/adr/README.md) and [UML diagrams](stuff/uml/)
 - [Daily startup scenarios](stuff/scenarios/README.md)
 - [Setup, verification, and development commands](stuff/RUNNING.md)
-- [Development plan](stuff/PLAN.md) and [open tasks](stuff/TODO.md)
+- [Use cases](stuff/scenarios/README.md#сценарии-использования) and [open tasks](stuff/TODO.md)

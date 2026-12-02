@@ -6,7 +6,7 @@
 make generate MODULE="orders inventory"
 ```
 
-`generate` — цель [Makefile](../../Makefile). `MODULE` задаёт список каталогов.
+`generate` — цель [Makefile](../../../Makefile). `MODULE` задаёт список каталогов.
 Кавычки передают два имени одним аргументом shell. Без `MODULE` Make перебирает
 все модули, включая Users. В записи `make generate=` слово с `=` — присваивание
 пустой переменной. Цель тогда выбирается по умолчанию, и сейчас это тоже `generate`.

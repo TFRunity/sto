@@ -11,7 +11,7 @@ case "$suite" in
         ;;
 esac
 api=${API_URL:-http://127.0.0.1/api}
-engineer_password=${E2E_ENGINEER_PASSWORD:-engineer-example}
+engineer_password=${E2E_ENGINEER_PASSWORD:-tsi2lk}
 unset E2E_ENGINEER_PASSWORD
 first_engineer_phone=+70000000001
 tmp=$(mktemp -d)
@@ -411,7 +411,7 @@ create_client_vehicle() {
 }
 
 login_director() {
-    post_json 200 /login '{"phone":"+70000000002","password":"director-example"}'
+    post_json 200 /login '{"phone":"+70000000002","password":"tsi2lk"}'
     director=$(jq -er '.token' "$tmp/body")
 }
 

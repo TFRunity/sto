@@ -70,7 +70,7 @@ exit
 ```sh
 curl -i http://127.0.0.1:8081/login \
   -H 'Content-Type: application/json' \
-  -d '{"phone":"+70000000001","password":"engineer-example"}'
+  -d '{"phone":"+70000000001","password":"tsi2lk"}'
 ```
 
 Это данные локального seed-инженера. Пока выполнение на точке останова,

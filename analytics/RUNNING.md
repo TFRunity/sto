@@ -163,12 +163,12 @@ curl -s -X POST $API/register -H 'Content-Type: application/json' \
 CLIENT=$(curl -s -X POST $API/login -H 'Content-Type: application/json' \
   -d '{"phone":"+79990000001","password":"secret-123"}' | jq -r .token)
 
-# вход инженером из seed (users/migrations/00002_seed_staff.sql)
+# вход инженером из набора визуальной приёмки
 ENGINEER=$(curl -s -X POST $API/login -H 'Content-Type: application/json' \
-  -d '{"phone":"+70000000001","password":"engineer-example"}' | jq -r .token)
+  -d '{"phone":"+70000000001","password":"tsi2lk"}' | jq -r .token)
 ```
 
-Директор из seed: `+70000000002` / `director-example`.
+Для входа директором и готовым клиентом используй [учётки визуальной приёмки](TODO.md#учётные-записи-локального-стенда).
 
 ### 6.2 Доступ через Gateway 🕒 вечер 2–3
 

@@ -3,12 +3,13 @@
 ## Старт работы
 
 1. Прочитай этот файл и `AGENTS.local.md`, если он есть.
-2. Если продолжаем по плану, открой верхний блок [stuff/TODO.md](stuff/TODO.md) и файл текущего вечера. Для точечной задачи сразу используй карту ниже.
-3. Прочитай связанные исходники и нужные разделы ADR или решений. Полный план и справочники открывай, когда они нужны для задачи.
-4. В рамках одного диалога используй уже прочитанные правила и контракты. Перечитывай затронутые разделы, если файл изменился или нужна точная сверка.
-5. Для диагностики начинай с сообщения об ошибке и короткой проверки гипотезы. В больших файлах и сгенерированных схемах сначала найди нужный символ или маршрут, затем прочитай его с ближайшим контекстом. Расширяй чтение, если этого требует проверка.
+2. Обязательно прочитай [Как разрабатываем СТО](analytics/development-guide.md) в начале каждой сессии.
+3. Если продолжаем по плану, открой верхний блок [analytics/TODO.md](analytics/TODO.md) и файл текущего вечера. Для точечной задачи сразу используй карту ниже.
+4. Прочитай связанные исходники и нужные разделы ADR или решений. Полный план и справочники открывай, когда они нужны для задачи.
+5. В рамках одного диалога используй уже прочитанные правила и контракты. Перечитывай затронутые разделы, если файл изменился или нужна точная сверка.
+6. Для диагностики начинай с сообщения об ошибке и короткой проверки гипотезы. В больших файлах и сгенерированных схемах сначала найди нужный символ или маршрут, затем прочитай его с ближайшим контекстом. Расширяй чтение, если этого требует проверка.
 
-В первый выпуск вошли Gateway, Users, Orders, Vehicle, Inventory, Services, общий Go-модуль `chassis`, веб клиента и директора, Android инженера и сага оплаты. Текущее поведение, Chat и материалы по Reports собраны в [сценариях использования](stuff/scenarios/README.md#сценарии-использования). Статус работ ведём в [TODO](stuff/TODO.md).
+В первый выпуск вошли Gateway, Users, Orders, Vehicle, Inventory, Services, общий Go-модуль `chassis`, веб клиента и директора, Android инженера и сага оплаты. Текущее поведение, Chat и материалы по Reports собраны в [сценариях использования](analytics/scenarios/README.md#сценарии-использования). Статус работ ведём в [TODO](analytics/TODO.md).
 
 ## Вывод команд через RTK
 
@@ -36,21 +37,21 @@
 
 | Задача | Открыть сначала | Где искать реализацию |
 | --- | --- | --- |
-| Статус и следующий шаг | [TODO](stuff/TODO.md) и указанный там текущий вечер | Результаты проверок записаны в файлах вечеров. `[x]` — закрыто, `[ ]` — открыто. `?` — сомнение разработчика, несколько `?` — сначала обсуждение. |
-| Интерфейсы, формы и поиск | [Правила фронтенда](stuff/decisions/stack-decisions-v1.md#правила-кода-фронтенда), [план и макеты](stuff/design/frontend-plan.md) | Веб — `frontend/web/app/` и `frontend/web/features/`, Android — `frontend/mobile/App.tsx` и `frontend/mobile/features/`. |
+| Статус и следующий шаг | [TODO](analytics/TODO.md) и указанный там текущий вечер | Результаты проверок записаны в файлах вечеров. `[x]` — закрыто, `[ ]` — открыто. `?` — сомнение разработчика, несколько `?` — сначала обсуждение. |
+| Интерфейсы, формы и поиск | [Правила фронтенда](analytics/decisions/stack-decisions-v1.md#правила-кода-фронтенда), [план и макеты](analytics/design/frontend-plan.md) | Веб — `frontend/web/app/` и `frontend/web/features/`, Android — `frontend/mobile/App.tsx` и `frontend/mobile/features/`. |
 | Контракт, роли и ошибки API | [OpenAPI](api/openapi.yaml), ADR-019, ADR-028, ADR-032, ADR-041 | Маршрут и роль — `gateway/internal/routes.go`; ошибки — `chassis/httpx`; Go-генерация — `<service>/oapi-codegen.yaml`; декларации TypeScript — `frontend/common/api/schema.d.ts`. |
 | БД и SQL | ADR-001, ADR-024, ADR-031, ADR-033 | `<service>/migrations/` — схема, `<service>/queries/` — запросы, `<service>/sqlc.yaml` — генерация. |
 | Заказы и оплата | ADR-020, ADR-021, ADR-031, ADR-034, ADR-035; для саги — ADR-002, ADR-003, ADR-005, ADR-025 | `orders/internal/order/`, `orders/internal/saga/`, `inventory/internal/`, `chassis/`. |
-| Автомобили и фото | ADR-029, [приёмка трёх ролей](stuff/tasks/evening-02.md) | `vehicle/internal/`; веб — `frontend/web/features/customer/vehicles/`; Android — `frontend/mobile/features/vehicles/`, включая `camera/` и `photos/`. |
-| Директор и каталоги | ADR-032, ADR-039 и [приёмка директора](stuff/tasks/evening-02.md) | Агрегация и поиск — `gateway/internal/`; товары — `inventory/`; услуги — `services/`; веб — `frontend/web/app/director/`. |
+| Автомобили и фото | ADR-029, [приёмка трёх ролей](analytics/tasks/evening-02.md) | `vehicle/internal/`; веб — `frontend/web/features/customer/vehicles/`; Android — `frontend/mobile/features/vehicles/`, включая `camera/` и `photos/`. |
+| Директор и каталоги | ADR-032, ADR-039 и [приёмка директора](analytics/tasks/evening-02.md) | Агрегация и поиск — `gateway/internal/`; товары — `inventory/`; услуги — `services/`; веб — `frontend/web/app/director/`. |
 | Окружение, сборка и проверки | [Makefile](Makefile), ADR-013, ADR-014, ADR-036, ADR-038, ADR-040 | `go.work`, `docker-compose.yml`, `deploy/nginx/`, `.env.example`, `.golangci.yml`; инструкция Android — [frontend/mobile/README.md](frontend/mobile/README.md). |
 
-Документы по номерам ищи в [индексе ADR](stuff/adr/README.md). Для Go-задач прочитай
-[сквозные правила](stuff/decisions/pattern-decisions-v1.md#сквозные-правила-действуют-во-всех-сервисах).
-По необходимости открывай [решения по стеку](stuff/decisions/stack-decisions-v1.md),
-[паттернам](stuff/decisions/pattern-decisions-v1.md),
-[инфраструктуре](stuff/decisions/infra-decisions-v1.md) и
-[справочник по Go](stuff/decisions/go-v1-knowledge-map.md).
+Документы по номерам ищи в [индексе ADR](analytics/adr/README.md). Для Go-задач прочитай
+[сквозные правила](analytics/decisions/pattern-decisions-v1.md#сквозные-правила-действуют-во-всех-сервисах).
+По необходимости открывай [решения по стеку](analytics/decisions/stack-decisions-v1.md),
+[паттернам](analytics/decisions/pattern-decisions-v1.md),
+[инфраструктуре](analytics/decisions/infra-decisions-v1.md) и
+[справочник по Go](analytics/decisions/go-v1-knowledge-map.md).
 
 ## Правила, которые нужны без дополнительного поиска
 
@@ -60,8 +61,8 @@
 - **Go.** Группируй по домену. Транзакции открывай в репозитории, решения оформляй чистыми доменными функциями, переходы делай условным UPDATE по ADR-031. Ошибки API используют общий конверт `{"error":{"code","message","fields"}}`. Для тестов используй ручные fake, без `testify/mock`.
 - **Переиспользование в Go.** Выноси код по факту повторов. Внутри файла используй приватную функцию, между файлами модуля — его `utils`, между модулями сервиса — `chassis`. Общую HTTP-обвязку, конфиг, логи, outbox и RabbitMQ выноси в `chassis` сразу, если они нужны нескольким сервисам.
 - **SQL.** PostgreSQL 18, отдельная БД для каждого сервиса. Применённые миграции исправляй новой forward-миграцией. Для таблиц с soft delete фильтруй `deleted_at IS NULL` либо помечай запрос `-- include-deleted`. Сгенерированные артефакты хранятся в репозитории.
-- **ADR и UML.** Перед изменением архитектуры сверяйся с ADR. Противоречие обсуждай с разработчиком. Старый ADR сохраняй с отметкой «Заменено на ADR-0XX». При добавлении use case сразу добавляй sequence diagram, включая простые сценарии чтения. Единственное исключение в v1 — «Управлять каталогом», его покрывают две дочерние диаграммы. Контрольный счёт v1 — 22 use case и 21 sequence diagram. При изменении модели или решения обновляй [диаграмму классов](stuff/uml/class/class-diagram.drawio) и затронутые диаграммы.
-- **Источники и заметки.** Открытые вопросы ведём в [TODO](stuff/TODO.md). При реализации сверяйся с документацией инструментов, в том числе Gotenberg, RabbitMQ, sqlc, goose и oapi-codegen. Решения ищи по [индексу ADR](stuff/adr/README.md). Личные заметки храни в локальном `AGENTS.local.md` вне коммитов.
+- **ADR и UML.** Перед изменением архитектуры сверяйся с ADR. Противоречие обсуждай с разработчиком. Старый ADR сохраняй с отметкой «Заменено на ADR-0XX». При добавлении use case сразу добавляй sequence diagram, включая простые сценарии чтения. Единственное исключение в v1 — «Управлять каталогом», его покрывают две дочерние диаграммы. Контрольный счёт v1 — 22 use case и 21 sequence diagram. При изменении модели или решения обновляй [диаграмму классов](analytics/uml/class/class-diagram.drawio) и затронутые диаграммы.
+- **Источники и заметки.** Открытые вопросы ведём в [TODO](analytics/TODO.md). При реализации сверяйся с документацией инструментов, в том числе Gotenberg, RabbitMQ, sqlc, goose и oapi-codegen. Решения ищи по [индексу ADR](analytics/adr/README.md). Личные заметки храни в локальном `AGENTS.local.md` вне коммитов.
 
 ## Режим работы B + C
 

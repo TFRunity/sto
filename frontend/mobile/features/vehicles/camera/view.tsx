@@ -1,8 +1,9 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useEffect, useRef, useState } from "react";
-import { AppState, Button, Image, Linking, Modal, StyleSheet, Text, View } from "react-native";
+import { AppState, Image, Linking, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { EngineerApiError, sessionErrorMessage } from "../../../common/api/controller";
-import { styles } from "../../../common/styles";
+import { colors, radius, spacing, styles } from "../../../common/styles";
+import { Button, Card, TopBar } from "../../../common/ui";
 import { uploadVehiclePhoto } from "./controller";
 import { discardInspectionPhoto, prepareInspectionPhoto } from "./form";
 
@@ -104,14 +105,13 @@ export function InspectionCamera({ token, vehicleId, orderId, onClose, onSaved, 
 
   return (
     <Modal visible onRequestClose={close}>
-      <View style={styles.screen}>
-        <Button title="Закрыть камеру" onPress={close} disabled={busy} />
-        <Text accessibilityRole="header" style={styles.heading}>Фотофиксация</Text>
+      <View style={[styles.screen, styles.page, cameraStyles.content]}>
+        <TopBar title="Фотофиксация" onBack={close} close disabled={busy} />
         {photoUri ? (
           <>
             <Image accessibilityLabel="Предпросмотр снимка" source={{ uri: photoUri }}
               style={cameraStyles.preview} resizeMode="contain" />
-            <Button title="Переснять" onPress={retake} disabled={busy} />
+            <Button title="Переснять" variant="secondary" onPress={retake} disabled={busy} />
             <Button title={busy ? "Отправляем…" : "Отправить снимок"} onPress={save} disabled={busy} />
           </>
         ) : permission?.granted ? (
@@ -123,15 +123,18 @@ export function InspectionCamera({ token, vehicleId, orderId, onClose, onSaved, 
               }} />
             <Button title={busy ? "Готовим снимок…" : "Сделать снимок"} onPress={takePhoto}
               disabled={!ready || busy} />
-            {!ready && error && <Button title="Перезапустить камеру" onPress={retake} disabled={busy} />}
+            {!ready && error && <Button title="Перезапустить камеру" variant="secondary" onPress={retake} disabled={busy} />}
           </>
         ) : permission ? (
-          <>
-            <Text>Разрешите доступ к камере для фотофиксации.</Text>
-            <Button title={permission.canAskAgain ? "Разрешить доступ" : "Открыть настройки"}
-              onPress={allowCamera} disabled={busy} />
-          </>
-        ) : <Text accessibilityLiveRegion="polite">Проверяем доступ к камере…</Text>}
+          <ScrollView contentContainerStyle={styles.list}>
+            <Card>
+              <Text style={styles.body}>Камера нужна, чтобы добавить снимки автомобиля к фотофиксации заказа.</Text>
+              {!permission.canAskAgain && <Text style={styles.meta}>Откройте настройки приложения и разрешите доступ к камере.</Text>}
+              <Button title={permission.canAskAgain ? "Разрешить доступ" : "Открыть настройки"}
+                onPress={allowCamera} disabled={busy} busy={busy} />
+            </Card>
+          </ScrollView>
+        ) : <Text style={styles.meta} accessibilityLiveRegion="polite">Проверяем доступ к камере…</Text>}
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       </View>
     </Modal>
@@ -139,5 +142,6 @@ export function InspectionCamera({ token, vehicleId, orderId, onClose, onSaved, 
 }
 
 const cameraStyles = StyleSheet.create({
-  preview: { flex: 1, width: "100%" },
+  content: { paddingBottom: spacing.page },
+  preview: { flex: 1, width: "100%", borderRadius: radius.card, overflow: "hidden", backgroundColor: colors.ink },
 });

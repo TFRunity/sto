@@ -27,3 +27,23 @@ export function readPositionForm(kind: PositionKind, id: string, input: string):
     ? { action: "items", body: { item_id: id, quantity } }
     : { action: "services", body: { service_id: id, quantity } };
 }
+
+const nextWorkStage: Partial<Record<Order["stage"], Order["stage"]>> = {
+  принят: "в_работе",
+  в_работе: "готов",
+  готов: "выдан",
+};
+
+export const stageActions: Record<Order["stage"], string> = {
+  принят: "Вернуть на этап приёма",
+  в_работе: "Начать работу",
+  готов: "Отметить готовым",
+  выдан: "Выдать автомобиль",
+};
+
+export function orderStageActions(order: Order) {
+  const allowed = availableStages(order).filter((stage) => stage !== order.stage);
+  const next = nextWorkStage[order.stage];
+  const primary = next && allowed.includes(next) ? next : undefined;
+  return { primary, others: allowed.filter((stage) => stage !== primary) };
+}

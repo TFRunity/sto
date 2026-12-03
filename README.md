@@ -71,6 +71,8 @@ Each domain service has its own PostgreSQL database. Orders records the payment 
 
 5. **Install the compiler tools for local SQL code generation.** The Makefile runs `sqlc` via `go run`. Building its PostgreSQL parser requires CGO and a C compiler. On Ubuntu, install the compiler and headers with `sudo apt install build-essential`, then verify that `gcc --version` works and `go env CGO_ENABLED` prints `1`.
 
+6. **Install jq for local development and verification.** Run `sudo apt-get install jq` on Ubuntu, then check `jq --version`. The E2E script and `make dev` require it. The manual API examples also use it to read JSON responses.
+
 ### Start the stack
 
 ```sh

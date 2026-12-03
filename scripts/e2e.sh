@@ -11,6 +11,8 @@ case "$suite" in
         ;;
 esac
 api=${API_URL:-http://127.0.0.1/api}
+engineer_password=${E2E_ENGINEER_PASSWORD:-engineer-example}
+unset E2E_ENGINEER_PASSWORD
 tmp=$(mktemp -d)
 inventory_stopped=false
 item=10000000-0000-4000-8000-000000000001
@@ -43,6 +45,12 @@ post_json() {
     request "$status" "$path" -H 'Content-Type: application/json' --data "$body" "$@"
 }
 
+login_engineer() {
+    local phone=$1 body
+    body=$(printf '%s' "$engineer_password" | jq -Rs --arg phone "$phone" '{phone:$phone,password:.}')
+    request 200 /login -H 'Content-Type: application/json' --data-binary @- <<< "$body"
+}
+
 sql() {
     printf '%s\n' "$2" | sql_stream "$1"
 }
@@ -66,7 +74,7 @@ prepare_second_engineer() {
         SELECT 'Инженер для проверки прав', '$phone', password_hash, 'engineer', CURRENT_DATE
         FROM users WHERE phone = '+70000000001' AND deleted_at IS NULL
         RETURNING id;")
-    post_json 200 /login "$(jq -cn --arg phone "$phone" '{phone:$phone,password:"engineer-example"}')"
+    login_engineer "$phone"
     second_engineer=$(jq -er '.token' "$tmp/body")
 }
 
@@ -605,7 +613,7 @@ v1_compensation_case() {
     return 1
 }
 
-post_json 200 /login '{"phone":"+70000000001","password":"engineer-example"}'
+login_engineer +70000000001
 engineer=$(jq -er '.token' "$tmp/body")
 case "$suite" in
     certificates) check_client_certificates; exit ;;

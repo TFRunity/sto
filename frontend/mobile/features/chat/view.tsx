@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, FlatList, StyleSheet, Text, TextInput, View } from "react-native";
+import { FlatList, StyleSheet, Text, View } from "react-native";
 import { canSendMessage, dialogTitle, lastUnreadMessage } from "../../../common/chat/dialog";
-import { styles } from "../../common/styles";
+import { colors, radius, spacing, styles } from "../../common/styles";
+import { Button, Field, LinkRow, ScreenTitle, TopBar } from "../../common/ui";
 import { chatSessionExpired, loadConversation, loadDialogs, markRead, sendMessage, useChatData } from "./controller";
 import { messageField } from "./form";
 
@@ -11,23 +12,24 @@ type ScreenProps = {
   onSessionEnd: (message: string) => void;
 };
 
-export function ChatList({ token, onBack, onSessionEnd, onOpen }: ScreenProps & { onOpen: (id: string) => void }) {
+export function ChatList({ token, onSessionEnd, onOpen }: Omit<ScreenProps, "onBack"> & { onOpen: (id: string) => void }) {
   const load = useCallback((signal: AbortSignal) => loadDialogs(token, signal), [token]);
   const { data, error, refresh } = useChatData(token, undefined, load, onSessionEnd);
   return (
-    <>
-      <ChatHeader title="Чат" onBack={onBack} />
-      {!data && !error && <Text>Загружаем диалоги…</Text>}
+    <View style={styles.page}>
+      <ScreenTitle>Чат</ScreenTitle>
+      {!data && !error && <Text style={styles.meta}>Загружаем диалоги…</Text>}
       {!!error && <LoadError message="Не удалось загрузить диалоги." onRetry={refresh} />}
       {data && (
-        <FlatList data={data} keyExtractor={(dialog) => dialog.id}
-          ListEmptyComponent={<Text>Диалогов пока нет.</Text>}
+        <FlatList contentContainerStyle={styles.list} data={data} keyExtractor={(dialog) => dialog.id}
+          ListEmptyComponent={<Text style={styles.meta}>Диалогов пока нет.</Text>}
           renderItem={({ item }) => (
-            <Button title={`${dialogTitle(item, "engineer")}${item.unread_count ? ` · Непрочитано: ${item.unread_count}` : ""}`}
+            <LinkRow title={dialogTitle(item, "engineer")}
+              detail={item.unread_count ? `Непрочитано: ${item.unread_count}` : undefined}
               onPress={() => onOpen(item.id)} />
           )} />
       )}
-    </>
+    </View>
   );
 }
 
@@ -67,44 +69,35 @@ export function ChatConversation({ token, id, onBack, onSessionEnd }: ScreenProp
   }
 
   return (
-    <>
-      <ChatHeader title={data ? dialogTitle(data.dialog, "engineer") : "Диалог"} onBack={onBack} />
-      {data === undefined && !error && <Text>Загружаем историю…</Text>}
+    <View style={[styles.page, chatStyles.conversation]}>
+      <TopBar title={data ? dialogTitle(data.dialog, "engineer") : "Диалог"} onBack={onBack} />
+      {data === undefined && !error && <Text style={styles.meta}>Загружаем историю…</Text>}
       {!!error && <LoadError message="Не удалось загрузить историю." onRetry={refresh} />}
-      {data === null && <Text>Диалог недоступен.</Text>}
+      {data === null && <Text style={styles.meta}>Диалог недоступен.</Text>}
       {data && (
         <>
           <FlatList inverted={data.messages.length > 0} data={[...data.messages].reverse()} keyExtractor={(message) => message.id}
-            ListEmptyComponent={<Text>Сообщений пока нет.</Text>}
+            ListEmptyComponent={<Text style={styles.meta}>Сообщений пока нет.</Text>}
             renderItem={({ item }) => {
               const own = item.sender_id !== data.dialog.peer_id;
               return (
                 <View style={[chatStyles.message, own && chatStyles.ownMessage]}>
-                  <Text>{item.body}</Text>
+                  <Text style={styles.body}>{item.body}</Text>
                   {own && <Text style={chatStyles.receipt}>{item.is_read ? "Прочитано" : "Отправлено"}</Text>}
                 </View>
               );
             }} />
           {data.dialog.can_write ? (
             <>
-              <TextInput accessibilityLabel={messageField.label} placeholder={messageField.placeholder} value={body}
+              <Field accessibilityLabel={messageField.label} placeholder={messageField.placeholder} value={body}
                 multiline editable={!sending} onChangeText={setBody} style={chatStyles.input} />
               {sendFailed && <Text accessibilityRole="alert" style={styles.error}>Не удалось отправить сообщение.</Text>}
               <Button title="Отправить" disabled={sending || !canSendMessage(body)} onPress={submit} />
-              {readFailed && unreadId && <Button title="Повторить отметку прочтения" onPress={() => acknowledge(unreadId)} />}
+              {readFailed && unreadId && <Button title="Повторить отметку прочтения" variant="secondary" onPress={() => acknowledge(unreadId)} />}
             </>
-          ) : <Text>Диалог доступен для чтения.</Text>}
+          ) : <Text style={styles.meta}>Диалог доступен для чтения.</Text>}
         </>
       )}
-    </>
-  );
-}
-
-function ChatHeader({ title, onBack }: { title: string; onBack: () => void }) {
-  return (
-    <View style={styles.header}>
-      <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
-      <Button title="Назад" onPress={onBack} />
     </View>
   );
 }
@@ -113,14 +106,16 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
   return (
     <>
       <Text accessibilityRole="alert" style={styles.error}>{message}</Text>
-      <Button title="Повторить" onPress={onRetry} />
+      <Button title="Повторить" variant="secondary" onPress={onRetry} />
     </>
   );
 }
 
 const chatStyles = StyleSheet.create({
-  message: { alignSelf: "flex-start", backgroundColor: "#f1f5f9", borderRadius: 8, marginVertical: 4, maxWidth: "90%", padding: 10 },
-  ownMessage: { alignSelf: "flex-end", backgroundColor: "#dbeafe" },
-  receipt: { color: "#475569", fontSize: 12 },
-  input: { borderColor: "#94a3b8", borderRadius: 8, borderWidth: 1, maxHeight: 120, padding: 8 },
+  conversation: { paddingBottom: spacing.medium },
+  message: { alignSelf: "flex-start", backgroundColor: colors.surface, borderRadius: radius.control,
+    marginVertical: 4, maxWidth: "90%", padding: spacing.medium, borderWidth: 1, borderColor: colors.border },
+  ownMessage: { alignSelf: "flex-end", backgroundColor: colors.subtle },
+  receipt: styles.meta,
+  input: { maxHeight: 120 },
 });

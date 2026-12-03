@@ -22,7 +22,9 @@
 | make | все команды проекта | `make --version` |
 | gcc | `sqlc` собирается с CGO (только для `make generate`) | `gcc --version` |
 | curl | ручные проверки API | `curl --version` |
-| jq (по желанию) | `make dev`, вытаскивать токен из ответа | `jq --version` |
+| jq (пакет для локальной разработки) | `scripts/e2e.sh`, `make dev` и разбор JSON при ручных проверках API | `jq --version` |
+
+В Ubuntu и Ubuntu под WSL рекомендуем установить `jq` командой `sudo apt-get install jq`.
 
 `sqlc`, `oapi-codegen`, `golangci-lint` ставить не нужно — Makefile запускает их через
 `go run pkg@version` с зафиксированной версией. Нет gcc — `sqlc` из Docker (см. шапку
@@ -209,6 +211,17 @@ curl -s $API/orders/<order_id>/certificate -H "Authorization: Bearer $CLIENT" -o
 ```sh
 scripts/e2e.sh            # отметка, права доступа, выдача, повтор списания и переход с v1
 ```
+
+На чистом стенде E2E использует пароль инженера из сидов. Если пароль инженера меняли в базе, перед запуском укажи его через `E2E_ENGINEER_PASSWORD`:
+
+```bash
+(
+  IFS= read -rs -p 'Пароль инженера: ' E2E_ENGINEER_PASSWORD &&
+    E2E_ENGINEER_PASSWORD="$E2E_ENGINEER_PASSWORD" scripts/e2e.sh engineer-orders
+)
+```
+
+Та же переменная действует для полного прогона и остальных сценариев. Вторая тестовая учётная запись инженера использует хеш первой и входит с тем же паролем.
 
 ---
 

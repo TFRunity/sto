@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { formatRussianPhoneInput, russianPhonePlaceholder } from "../../../common/phone/utils";
 import { EngineerApiError } from "../../common/api/controller";
-import { styles } from "../../common/styles";
+import { colors, radius, spacing, styles } from "../../common/styles";
+import { Button, Field, ScreenTitle } from "../../common/ui";
 import { loginEngineer } from "./controller";
 import { readLoginForm } from "./form";
 
@@ -46,18 +47,18 @@ export function EngineerLogin({ sessionMessage, onSignIn }: {
   }
 
   return (
-    <ScrollView contentContainerStyle={loginStyles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.page} contentContainerStyle={loginStyles.content} keyboardShouldPersistTaps="handled">
       <View style={loginStyles.header}>
         <Text style={loginStyles.brand}>СТО</Text>
-        <Text accessibilityRole="header" style={styles.heading}>Вход инженера</Text>
+        <ScreenTitle>Вход инженера</ScreenTitle>
       </View>
-      <Text>Телефон</Text>
-      <TextInput style={styles.input} accessibilityLabel="Телефон" autoComplete="tel"
+      <Text style={styles.meta}>Телефон</Text>
+      <Field accessibilityLabel="Телефон" autoComplete="tel"
         keyboardType="phone-pad" placeholder={russianPhonePlaceholder} value={phone}
         onChangeText={(value) => setPhone(formatRussianPhoneInput(value))} editable={!busy} />
-      <Text>Пароль</Text>
+      <Text style={styles.meta}>Пароль</Text>
       <View style={loginStyles.passwordRow}>
-        <TextInput style={[styles.input, loginStyles.passwordInput]} accessibilityLabel="Пароль"
+        <Field style={loginStyles.passwordInput} accessibilityLabel="Пароль"
           autoComplete="current-password" autoCapitalize="none" autoCorrect={false}
           secureTextEntry={!showPassword} value={password} onChangeText={setPassword} editable={!busy} />
         <Pressable accessibilityRole="button"
@@ -71,34 +72,21 @@ export function EngineerLogin({ sessionMessage, onSignIn }: {
           />
         </Pressable>
       </View>
-      <Text style={[loginStyles.action, loginStyles.forgot]}>Забыли пароль?</Text>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !canSignIn, busy }}
-        disabled={!canSignIn}
-        onPress={signIn}
-        style={({ pressed }) => [
-          loginStyles.signIn,
-          !canSignIn && loginStyles.signInDisabled,
-          pressed && loginStyles.signInPressed,
-        ]}
-      >
-        <Text style={loginStyles.signInLabel}>{busy ? "Входим…" : "Войти"}</Text>
-      </Pressable>
+      <Button title={busy ? "Входим…" : "Войти"} disabled={!canSignIn} busy={busy} onPress={signIn} />
     </ScrollView>
   );
 }
 
 const loginStyles = StyleSheet.create({
-  content: { gap: 12, paddingTop: 48, paddingBottom: 16 },
-  header: { alignItems: "center", gap: 12, marginBottom: 8 },
+  content: { gap: spacing.medium, paddingTop: 48, paddingBottom: spacing.page },
+  header: { alignItems: "center", gap: spacing.medium, marginBottom: spacing.small },
   brand: {
-    backgroundColor: "#172b38",
-    color: "#fff",
+    backgroundColor: colors.ink,
+    color: colors.surface,
     fontSize: 24,
     fontWeight: "700",
-    borderRadius: 12,
+    borderRadius: radius.control,
     paddingHorizontal: 18,
     paddingVertical: 10,
   },
@@ -113,24 +101,5 @@ const loginStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  eyeIcon: { width: 20, height: 20, tintColor: "#172b38" },
-  signIn: {
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 52,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: 8,
-    backgroundColor: "#172b38",
-  },
-  signInDisabled: { backgroundColor: "#56646d" },
-  signInPressed: { backgroundColor: "#254354" },
-  signInLabel: {
-    fontFamily: "sans-serif",
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#fff",
-  },
-  action: { color: "#245577" },
-  forgot: { alignSelf: "flex-end" },
+  eyeIcon: { width: 20, height: 20, tintColor: colors.ink },
 });

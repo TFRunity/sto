@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, ScrollView, Text, TextInput } from "react-native";
+import { Keyboard, ScrollView, Text, View } from "react-native";
 import { EngineerApiError, sessionErrorMessage } from "../../common/api/controller";
 import { styles } from "../../common/styles";
+import { Button, Card, Field, ScreenTitle, SectionTitle } from "../../common/ui";
 import { openIntakeAttempt } from "./attempt";
 import { createIntakeVehicle, createOrder } from "./controller";
-import { prepareVehicle, type IntakeClient, type IntakeVehicle } from "./form";
+import { intakeRequirements, prepareVehicle, type IntakeClient, type IntakeVehicle } from "./form";
 import { findVehicle, searchClients } from "./search/controller";
 
-export function IntakeScreen({ token, engineerPhone, onBack, onOrderOpened, onSessionEnd }: {
+export function IntakeScreen({ token, engineerPhone, onOrderOpened, onSessionEnd }: {
   token: string;
   engineerPhone: string;
-  onBack: () => void;
   onOrderOpened: (id: string) => void;
   onSessionEnd: (message: string) => void;
 }) {
@@ -23,17 +23,19 @@ export function IntakeScreen({ token, engineerPhone, onBack, onOrderOpened, onSe
   const [brand, setBrand] = useState("");
   const [vin, setVin] = useState("");
   const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
+  const [operation, setOperation] = useState<"client" | "vehicle" | "create">();
+  const pending = operation !== undefined;
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => () => request.current?.abort(), []);
 
-  async function run(action: (signal: AbortSignal) => Promise<void>, message: string) {
+  async function run(step: NonNullable<typeof operation>, action: (signal: AbortSignal) => Promise<void>, message: string) {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
     setError("");
-    setPending(true);
+    Keyboard.dismiss();
+    setOperation(step);
     try {
       await action(controller.signal);
     } catch (cause: unknown) {
@@ -43,7 +45,7 @@ export function IntakeScreen({ token, engineerPhone, onBack, onOrderOpened, onSe
       else setError(message);
     } finally {
       request.current = null;
-      if (!controller.signal.aborted) setPending(false);
+      if (!controller.signal.aborted) setOperation(undefined);
     }
   }
 
@@ -53,8 +55,8 @@ export function IntakeScreen({ token, engineerPhone, onBack, onOrderOpened, onSe
   }
 
   function lookUpClient() {
-    setResults(undefined);
-    void run(async (signal) => {
+    void run("client", async (signal) => {
+      setResults(undefined);
       try {
         const matches = await searchClients(token, query.trim(), signal);
         if (!signal.aborted) setResults(matches);
@@ -69,12 +71,12 @@ export function IntakeScreen({ token, engineerPhone, onBack, onOrderOpened, onSe
   }
 
   function lookUpVehicle() {
-    setVehicle(undefined);
-    setMissingVehicle(false);
-    void run(async (signal) => {
+    void run("vehicle", async (signal) => {
       try {
         const match = await findVehicle(token, number.trim(), signal);
-        if (!signal.aborted) setVehicle(match);
+        if (signal.aborted) return;
+        setVehicle(match);
+        setMissingVehicle(false);
       } catch (cause: unknown) {
         if (cause instanceof EngineerApiError && cause.status === 404) {
           setMissingVehicle(true);
@@ -107,7 +109,7 @@ export function IntakeScreen({ token, engineerPhone, onBack, onOrderOpened, onSe
 
   function submit() {
     if (!client || !canSubmit) return;
-    void run(async (signal) => {
+    void run("create", async (signal) => {
       const selected = await ensureVehicle(client.id, signal);
       if (!selected || signal.aborted) return;
       const attempt = openIntakeAttempt(engineerPhone, client.id, selected.vehicle_id);
@@ -116,54 +118,90 @@ export function IntakeScreen({ token, engineerPhone, onBack, onOrderOpened, onSe
       }, signal);
       if (signal.aborted) return;
       attempt.file.delete();
+      resetForm();
       onOrderOpened(order.order_id);
     }, "Не удалось подтвердить создание заказа. Повторите отправку для той же машины и клиента.");
   }
 
-  const ownerMismatch = Boolean(vehicle && client && vehicle.owner_id !== client.id);
-  const canSubmit = client && !ownerMismatch && (vehicle || (missingVehicle && brand.trim() && vin.trim()));
+  function resetForm() {
+    setQuery("");
+    setResults(undefined);
+    setClient(undefined);
+    setNumber("");
+    setVehicle(undefined);
+    setMissingVehicle(false);
+    setBrand("");
+    setVin("");
+  }
+
+  const { ownerMismatch, canSubmit, message: requirements } = intakeRequirements({
+    client, vehicle, missingVehicle, brand, vin,
+  });
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>
-      <Button title="К пулу заявок" onPress={onBack} disabled={pending} />
-      <Text accessibilityRole="header" style={styles.heading}>Прямой приём</Text>
-      <Text>Клиент</Text>
-      {client ? (
-        <>
-          <Text>{client.name} · {client.phone}</Text>
-          <Button title="Выбрать другого клиента" onPress={() => setClient(undefined)} disabled={pending} />
-        </>
-      ) : (
-        <>
-          <TextInput accessibilityLabel="Имя или телефон клиента" placeholder="Имя или телефон"
-            style={styles.input} value={query} maxLength={200} editable={!pending}
-            onChangeText={(value) => { setQuery(value); setResults(undefined); }} />
-          <Button title="Найти клиента" onPress={lookUpClient} disabled={pending || query.trim().length < 2} />
-          {results?.map((match) => (
-            <Button key={match.id} title={`${match.name} · ${match.phone}`} onPress={() => pickClient(match)} />
-          ))}
-          {results?.length === 0 && <Text>Клиент не найден. Попросите его зарегистрироваться в вебе.</Text>}
-        </>
-      )}
-      <Text>Госномер ТС</Text>
-      <TextInput accessibilityLabel="Госномер ТС" placeholder="Введите госномер" autoCapitalize="characters"
-        style={styles.input} value={number} maxLength={32} editable={!pending}
-        onChangeText={(value) => { setNumber(value); setVehicle(undefined); setMissingVehicle(false); }} />
-      <Button title="Найти ТС" onPress={lookUpVehicle} disabled={pending || !number.trim()} />
-      {vehicle && <Text>{vehicle.brand} · {vehicle.number}</Text>}
-      {ownerMismatch && <Text accessibilityRole="alert" style={styles.error}>ТС принадлежит другому клиенту.</Text>}
-      {missingVehicle && (
-        <>
-          <Text>ТС с таким номером не найдено. Заполните карточку нового ТС.</Text>
-          <TextInput accessibilityLabel="Марка ТС" placeholder="Марка" style={styles.input}
-            value={brand} onChangeText={setBrand} editable={!pending} />
-          <TextInput accessibilityLabel="VIN" placeholder="VIN" style={styles.input} autoCapitalize="characters"
-            value={vin} onChangeText={setVin} editable={!pending} />
-        </>
-      )}
-      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      {pending && <Text accessibilityLiveRegion="polite">Выполняем запрос…</Text>}
-      <Button title="Создать заказ" disabled={pending || !canSubmit} onPress={submit} />
-    </ScrollView>
+    <View style={styles.page}>
+      <ScreenTitle>Прямой приём</ScreenTitle>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <Card>
+          <SectionTitle>Клиент</SectionTitle>
+          {client ? (
+            <>
+              <Text style={styles.body}>{client.name}</Text>
+              <Text style={styles.meta}>{client.phone}</Text>
+              <Button title="Изменить" accessibilityLabel="Изменить клиента" variant="secondary" onPress={() => setClient(undefined)} disabled={pending} />
+            </>
+          ) : (
+            <>
+              <Field accessibilityLabel="Имя или телефон клиента" placeholder="Имя или телефон"
+                value={query} maxLength={200} editable={!pending}
+                onChangeText={(value) => { setQuery(value); setResults(undefined); setError(""); }} />
+              <Button title={operation === "client" ? "Ищем клиента…" : "Найти клиента"} variant="secondary"
+                onPress={lookUpClient} disabled={pending || query.trim().length < 2} busy={operation === "client"} />
+              {results?.map((match) => (
+                <Button key={match.id} title={`${match.name} · ${match.phone}`} variant="secondary"
+                  disabled={pending} onPress={() => pickClient(match)} />
+              ))}
+              {results?.length === 0 && <Text style={styles.meta} accessibilityLiveRegion="polite">
+                Клиент не найден. Попросите его зарегистрироваться в вебе.
+              </Text>}
+            </>
+          )}
+        </Card>
+        <Card>
+          <SectionTitle>Автомобиль</SectionTitle>
+          {vehicle ? (
+            <>
+              <Text style={styles.body}>{vehicle.brand} · {vehicle.number}</Text>
+              <Button title="Изменить" accessibilityLabel="Изменить автомобиль" variant="secondary" disabled={pending} onPress={() => setVehicle(undefined)} />
+              {ownerMismatch && <Text accessibilityRole="alert" style={styles.error}>ТС принадлежит другому клиенту.</Text>}
+            </>
+          ) : (
+            <>
+              <Field accessibilityLabel="Госномер ТС" placeholder="Госномер" autoCapitalize="characters"
+                value={number} maxLength={32} editable={!pending}
+                onChangeText={(value) => { setNumber(value); setMissingVehicle(false); setError(""); }} />
+              <Button title={operation === "vehicle" ? "Ищем автомобиль…" : "Найти ТС"} variant="secondary"
+                onPress={lookUpVehicle} disabled={pending || !number.trim()} busy={operation === "vehicle"} />
+              {missingVehicle && (
+                <>
+                  <Text style={styles.meta} accessibilityLiveRegion="polite">
+                    ТС с таким номером не найдено. Заполните карточку нового ТС.
+                  </Text>
+                  <Field accessibilityLabel="Марка ТС" placeholder="Марка" value={brand} onChangeText={setBrand} editable={!pending} />
+                  <Field accessibilityLabel="VIN" placeholder="VIN" autoCapitalize="characters"
+                    value={vin} onChangeText={setVin} editable={!pending} />
+                </>
+              )}
+            </>
+          )}
+        </Card>
+        <View style={styles.list}>
+          {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+          {requirements ? <Text style={styles.meta}>{requirements}</Text> : null}
+          <Button title={operation === "create" ? "Создаём заказ…" : "Создать заказ"}
+            disabled={pending || !canSubmit} busy={operation === "create"} onPress={submit} />
+        </View>
+      </ScrollView>
+    </View>
   );
 }

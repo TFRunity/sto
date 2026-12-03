@@ -1,8 +1,9 @@
 import { useCallback, useState } from "react";
-import { Button, Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { formatRubles } from "../../../../common/money/utils";
 import { useLoad } from "../../../common/hooks/use-load";
-import { styles } from "../../../common/styles";
+import { spacing, styles } from "../../../common/styles";
+import { Button, Field, LinkRow } from "../../../common/ui";
 import { filterPositions, type PositionKind } from "./form";
 import { loadInventory } from "./inventory/controller";
 import { loadServices } from "./services/controller";
@@ -22,30 +23,28 @@ export function PositionSearch({ token, kind, onSelect, onSessionEnd }: {
   const { state, reload } = useLoad<CatalogEntry[]>(load, onSessionEnd);
 
   if (state.status === "error") return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: spacing.small }}>
       <Text accessibilityRole="alert" style={styles.error}>Не удалось загрузить каталог.</Text>
-      <Button title="Повторить загрузку каталога" onPress={reload} />
+      <Button title="Повторить загрузку каталога" variant="secondary" onPress={reload} />
     </View>
   );
 
-  if (state.status === "loading") return <Text accessibilityLiveRegion="polite">Загружаем каталог…</Text>;
+  if (state.status === "loading") return <Text style={styles.meta} accessibilityLiveRegion="polite">Загружаем каталог…</Text>;
 
   const matches = filterPositions(state.data, input);
   const searchLabel = kind === "item" ? "Поиск товара" : "Поиск услуги";
 
   return (
-    <View style={{ gap: 8 }}>
-      <TextInput style={styles.input} accessibilityLabel={searchLabel}
+    <View style={{ gap: spacing.small }}>
+      <Field accessibilityLabel={searchLabel}
         placeholder={searchLabel} value={input} onChangeText={setInput} />
-      {matches.length === 0 && <Text>Подходящих позиций нет.</Text>}
+      {matches.length === 0 && <Text style={styles.meta}>Подходящих позиций нет.</Text>}
       {matches.slice(0, 20).map((entry) => (
-        <View key={entry.id} style={{ gap: 4 }}>
-          <Text>{entry.name} · {formatRubles(entry.price)}</Text>
-          {entry.quantity !== undefined && <Text>В наличии: {entry.quantity}</Text>}
-          <Button title={`Выбрать: ${entry.name}`} onPress={() => onSelect(entry)} />
-        </View>
+        <LinkRow key={entry.id} title={entry.name}
+          detail={entry.quantity === undefined ? formatRubles(entry.price) : `${formatRubles(entry.price)} · В наличии: ${entry.quantity}`}
+          onPress={() => onSelect(entry)} />
       ))}
-      {matches.length > 20 && <Text>Уточните поиск, чтобы увидеть остальные позиции.</Text>}
+      {matches.length > 20 && <Text style={styles.meta}>Уточните поиск, чтобы увидеть остальные позиции.</Text>}
     </View>
   );
 }

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, ScrollView, Switch, Text } from "react-native";
+import { ScrollView, Switch, Text, View } from "react-native";
 import { formatProfileDate, profileRoleLabels } from "../../../common/profile/labels";
 import { sessionErrorMessage } from "../../common/api/controller";
 import { useLoad } from "../../common/hooks/use-load";
-import { styles } from "../../common/styles";
+import { colors, styles } from "../../common/styles";
+import { Button, Card, ScreenTitle, SectionTitle } from "../../common/ui";
 import { loadProfile, updateNotifications } from "./controller";
 
-export function EngineerProfile({ token, onBack, onSessionEnd, onNotificationsChanged }: {
+export function EngineerProfile({ token, onSessionEnd, onNotificationsChanged }: {
   token: string;
-  onBack: () => void;
   onSessionEnd: (message?: string) => void;
   onNotificationsChanged: () => void;
 }) {
@@ -48,26 +48,35 @@ export function EngineerProfile({ token, onBack, onSessionEnd, onNotificationsCh
   }
 
   return (
-    <ScrollView contentContainerStyle={{ gap: 12 }}>
-      <Button title="Назад" onPress={onBack} />
-      <Text accessibilityRole="header" style={styles.heading}>Профиль</Text>
-      {state.status === "loading" && <Text accessibilityLiveRegion="polite">Загружаем профиль…</Text>}
-      {state.status === "error" && <>
-        <Text accessibilityRole="alert" style={styles.error}>Не удалось загрузить профиль.</Text>
-        <Button title="Повторить загрузку" onPress={reload} />
-      </>}
-      {state.status === "ready" && <>
-        <Text>{state.data.name}</Text>
-        <Text>{profileRoleLabels[state.data.role]}</Text>
-        <Text>{state.data.phone}</Text>
-        <Text>Дата начала работы: {formatProfileDate(state.data.work_started_at)}</Text>
-        <Text>Получать уведомления</Text>
-        <Switch accessibilityLabel="Получать уведомления" value={state.data.notifications_enabled}
-          disabled={saving} onValueChange={(enabled) => void save(enabled)} />
-      </>}
-      {saving && <Text accessibilityLiveRegion="polite">Сохраняем настройку…</Text>}
-      {message ? <Text accessibilityRole="alert" style={styles.error}>{message}</Text> : null}
-      <Button title="Выйти" onPress={() => onSessionEnd()} />
-    </ScrollView>
+    <View style={styles.page}>
+      <ScreenTitle>Профиль</ScreenTitle>
+      <ScrollView contentContainerStyle={styles.content}>
+        {state.status === "loading" && <Text style={styles.meta} accessibilityLiveRegion="polite">Загружаем профиль…</Text>}
+        {state.status === "error" && <>
+          <Text accessibilityRole="alert" style={styles.error}>Не удалось загрузить профиль.</Text>
+          <Button title="Повторить загрузку" variant="secondary" onPress={reload} />
+        </>}
+        {state.status === "ready" && <>
+          <Card>
+            <SectionTitle>{state.data.name}</SectionTitle>
+            <Text style={styles.meta}>{profileRoleLabels[state.data.role]}</Text>
+            <Text style={styles.body}>{state.data.phone}</Text>
+            <Text style={styles.meta}>Дата начала работы: {formatProfileDate(state.data.work_started_at)}</Text>
+          </Card>
+          <Card>
+            <SectionTitle>Уведомления</SectionTitle>
+            <View style={styles.header}>
+              <Text style={styles.body}>Получать уведомления</Text>
+              <Switch accessibilityLabel="Получать уведомления" value={state.data.notifications_enabled}
+                trackColor={{ true: colors.ink, false: colors.fieldBorder }} thumbColor={colors.surface}
+                style={{ minHeight: 48, minWidth: 48 }} disabled={saving} onValueChange={(enabled) => void save(enabled)} />
+            </View>
+          </Card>
+        </>}
+        {saving && <Text style={styles.meta} accessibilityLiveRegion="polite">Сохраняем настройку…</Text>}
+        {message ? <Text accessibilityRole="alert" style={styles.error}>{message}</Text> : null}
+        <Button title="Выйти" variant="secondary" onPress={() => onSessionEnd()} />
+      </ScrollView>
+    </View>
   );
 }

@@ -16,4 +16,5 @@ type Config struct {
 	VehicleURL   url.URL       `env:"VEHICLE_URL"`
 	ServicesURL  url.URL       `env:"SERVICES_URL"`
 	ChatURL      url.URL       `env:"CHAT_URL"`
+	ReportsURL   url.URL       `env:"REPORTS_URL"`
 }

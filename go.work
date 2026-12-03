@@ -6,6 +6,7 @@ use (
 	./gateway
 	./users
 	./orders
+	./reports
 	./vehicle
 	./inventory
 	./services

@@ -13,6 +13,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const enqueueReportReply = `-- name: EnqueueReportReply :exec
+INSERT INTO outbox (aggregate_id, event_type, routing_key, payload)
+VALUES ($1, 'ReportDataProvided', 'reports.data', $2)
+`
+
+type EnqueueReportReplyParams struct {
+	RequestID uuid.UUID
+	Payload   []byte
+}
+
+func (q *Queries) EnqueueReportReply(ctx context.Context, arg EnqueueReportReplyParams) error {
+	_, err := q.db.Exec(ctx, enqueueReportReply, arg.RequestID, arg.Payload)
+	return err
+}
+
 const listReportEngineers = `-- name: ListReportEngineers :many
 SELECT id AS engineer_id, role, work_started_at
 FROM users
@@ -52,4 +67,22 @@ func (q *Queries) ListReportEngineers(ctx context.Context, arg ListReportEnginee
 		return nil, err
 	}
 	return items, nil
+}
+
+const recordReportCommand = `-- name: RecordReportCommand :execrows
+INSERT INTO processed_report_commands (request_id, attempt) VALUES ($1, $2)
+ON CONFLICT (request_id, attempt) DO NOTHING
+`
+
+type RecordReportCommandParams struct {
+	RequestID uuid.UUID
+	Attempt   int32
+}
+
+func (q *Queries) RecordReportCommand(ctx context.Context, arg RecordReportCommandParams) (int64, error) {
+	result, err := q.db.Exec(ctx, recordReportCommand, arg.RequestID, arg.Attempt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

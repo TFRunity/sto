@@ -185,4 +185,31 @@
       </root>
     </mxGraphModel>
   </diagram>
+  <diagram name="Reports — сценарии директора" id="reports-use-cases">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1100" pageHeight="850">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="director" parent="1" vertex="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;" value="Директор">
+          <mxGeometry x="80" y="220" width="55" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="create" parent="1" vertex="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Сформировать отчёт за период">
+          <mxGeometry x="320" y="70" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="list" parent="1" vertex="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Посмотреть список отчётов">
+          <mxGeometry x="320" y="165" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="read" parent="1" vertex="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Открыть сохранённый отчёт">
+          <mxGeometry x="320" y="260" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="staff" parent="1" vertex="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Посмотреть статистику и заказы сотрудника">
+          <mxGeometry x="320" y="355" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="director-create" parent="1" edge="1" source="director" target="create" style="endArrow=none;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="director-list" parent="1" edge="1" source="director" target="list" style="endArrow=none;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="director-read" parent="1" edge="1" source="director" target="read" style="endArrow=none;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="director-staff" parent="1" edge="1" source="director" target="staff" style="endArrow=none;"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
 </mxfile>

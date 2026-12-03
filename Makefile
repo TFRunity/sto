@@ -11,9 +11,10 @@
 # Все модули:   make test
 #
 # Окружение (SVC — сервисы docker-compose.yml, можно несколько):
-#   make up                       всё
+#   make up                       сервисы без профиля
 #   make up SVC=users             users + то, от чего он зависит (users-db)
 #   make up SVC="users gateway"
+#   make up SVC=reports           Reports и его БД из профиля reports
 #   make infra                    только БД, RabbitMQ, Gotenberg
 #   make stop SVC=inventory       остановить, не удаляя (сценарий дедлайна)
 #   make logs SVC=orders · make ps · make down
@@ -36,7 +37,7 @@
 #   make run SVC=users            go run с переменными из .env и хостовыми адресами
 #   make dev SVC=users            то же, но LOG_LEVEL=debug и логи через jq
 
-MODULES  := chassis gateway users orders vehicle inventory services chat
+MODULES  := chassis gateway users orders vehicle inventory services chat reports
 MODULE   ?=
 TARGETS  := $(if $(MODULE),$(MODULE),$(MODULES))
 
@@ -76,7 +77,8 @@ AMQP_URL := amqp://$$RABBITMQ_USER:$$RABBITMQ_PASSWORD@127.0.0.1:5672/
 RUN_ENV_gateway   := HTTP_ADDR=127.0.0.1:8080 \
 	USERS_URL=http://127.0.0.1:8081 ORDERS_URL=http://127.0.0.1:8082 INVENTORY_URL=http://127.0.0.1:8083
 RUN_ENV_users     := HTTP_ADDR=127.0.0.1:8081 \
-	DATABASE_URL="postgres://$$USERS_DB_USER:$$USERS_DB_PASSWORD@127.0.0.1:5433/users?sslmode=disable"
+	DATABASE_URL="postgres://$$USERS_DB_USER:$$USERS_DB_PASSWORD@127.0.0.1:5433/users?sslmode=disable" \
+	RABBITMQ_URL="$(AMQP_URL)"
 RUN_ENV_orders    := HTTP_ADDR=127.0.0.1:8082 \
 	DATABASE_URL="postgres://$$ORDERS_DB_USER:$$ORDERS_DB_PASSWORD@127.0.0.1:5434/orders?sslmode=disable" \
 	RABBITMQ_URL="$(AMQP_URL)" \

@@ -4,6 +4,50 @@
  */
 
 export interface paths {
+    "/director/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Список запросов отчётов
+         * @description Доступно директору. Сначала возвращаются новые запросы.
+         */
+        get: operations["listReports"];
+        put?: never;
+        /**
+         * Запросить формирование отчёта
+         * @description Доступно директору. Границы периода — календарные даты, начало включительно, конец исключительно.
+         */
+        post: operations["createReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/director/reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Состояние и сохранённый результат отчёта
+         * @description Доступно директору. Снапшот появляется после завершения формирования.
+         */
+        get: operations["getReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard": {
         parameters: {
             query?: never;
@@ -1083,6 +1127,84 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        ReportType: "revenue" | "engineers" | "certificates_orders";
+        CreateReportRequest: {
+            type: components["schemas"]["ReportType"];
+            /** Format: date */
+            period_from: string;
+            /** Format: date */
+            period_to: string;
+        };
+        ReportRequest: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["ReportType"];
+            /** @enum {string} */
+            status: "pending" | "received" | "failed";
+            /** Format: date */
+            period_from: string;
+            /** Format: date */
+            period_to: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ReportDetails: {
+            request: components["schemas"]["ReportRequest"];
+            snapshot?: components["schemas"]["ReportSnapshot"];
+        };
+        /** @description Сохранённый результат запроса в статусе received. Присутствует один раздел по типу отчёта. */
+        ReportSnapshot: {
+            type: components["schemas"]["ReportType"];
+            order_count: number;
+            revenue?: components["schemas"]["RevenueReportData"];
+            engineers?: components["schemas"]["EngineerReportRow"][];
+            orders?: components["schemas"]["CertificateReportRow"][];
+        };
+        ReportAmount: string;
+        RevenueReportData: {
+            total_amount: components["schemas"]["ReportAmount"];
+            days: {
+                /** Format: date */
+                date: string;
+                order_count: number;
+                total_amount: components["schemas"]["ReportAmount"];
+            }[];
+        };
+        EngineerReportRow: {
+            /** Format: uuid */
+            engineer_id: string;
+            name?: string;
+            /** @enum {string} */
+            role: "engineer";
+            /** Format: date */
+            work_started_at: string | null;
+            order_count: number;
+            total_amount: components["schemas"]["ReportAmount"];
+            orders: {
+                /** Format: uuid */
+                order_id: string;
+                status: string;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                paid_at: string | null;
+                credited_amount: components["schemas"]["ReportAmount"];
+            }[];
+        };
+        CertificateReportRow: {
+            /** Format: uuid */
+            order_id: string;
+            status: string;
+            stage: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            certificate_id: string | null;
+            certificate_status: string | null;
+            /** Format: date-time */
+            certificate_created_at: string | null;
+        };
         PushDeviceRegistration: {
             token: string;
         };
@@ -1624,6 +1746,90 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listReports: {
+        parameters: {
+            query?: {
+                type?: components["schemas"]["ReportType"];
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Страница запросов отчётов */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRequest"][];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Запрос принят, формирование продолжается асинхронно */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRequest"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Запрос и его результат, если он готов */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetails"];
+                };
+            };
+            /** @description Отчёт не найден */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     getDashboard: {
         parameters: {
             query?: never;

@@ -12,10 +12,14 @@ import (
 	"github.com/AlexeBabanov/sto/chassis/config"
 	"github.com/AlexeBabanov/sto/chassis/httpx"
 	"github.com/AlexeBabanov/sto/chassis/logx"
+	"github.com/AlexeBabanov/sto/chassis/outbox"
 	"github.com/AlexeBabanov/sto/chassis/postgres"
+	"github.com/AlexeBabanov/sto/chassis/rabbit"
+	"github.com/AlexeBabanov/sto/chassis/reportdata"
 	"github.com/AlexeBabanov/sto/users/internal"
 	"github.com/AlexeBabanov/sto/users/internal/api"
 	"github.com/AlexeBabanov/sto/users/migrations"
+	"golang.org/x/sync/errgroup"
 )
 
 func main() {
@@ -58,8 +62,16 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("initialize users HTTP application: %w", err)
 	}
 
-	if err := httpx.Run(ctx, cfg.HTTPAddr, app, logger); err != nil {
-		return fmt.Errorf("run users HTTP server: %w", err)
+	group, ctx := errgroup.WithContext(ctx)
+	group.Go(func() error { return httpx.Run(ctx, cfg.HTTPAddr, app, logger) })
+	if cfg.RabbitMQURL.Reveal() != "" {
+		group.Go(func() error {
+			route := rabbit.Route{Queue: reportdata.UsersQueue}
+			return outbox.RunRoutedRabbit(ctx, pool, cfg.RabbitMQURL.Reveal(), route, reportdata.RepliesExchange, internal.NewReportHandler(pool), logger)
+		})
+	}
+	if err := group.Wait(); err != nil {
+		return fmt.Errorf("run users: %w", err)
 	}
 	logger.Info("users stopped")
 	return nil

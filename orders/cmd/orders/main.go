@@ -15,8 +15,10 @@ import (
 	"github.com/AlexeBabanov/sto/chassis/outbox"
 	"github.com/AlexeBabanov/sto/chassis/postgres"
 	"github.com/AlexeBabanov/sto/chassis/rabbit"
+	wire "github.com/AlexeBabanov/sto/chassis/reportdata"
 	"github.com/AlexeBabanov/sto/orders/internal/certificate"
 	"github.com/AlexeBabanov/sto/orders/internal/order"
+	"github.com/AlexeBabanov/sto/orders/internal/reportdata"
 	"github.com/AlexeBabanov/sto/orders/internal/saga"
 	"github.com/AlexeBabanov/sto/orders/migrations"
 	"golang.org/x/sync/errgroup"
@@ -69,7 +71,10 @@ func run(ctx context.Context) error {
 		handle := func(ctx context.Context, event string, body []byte) error {
 			return payments.HandleReply(ctx, event, body, logger)
 		}
-		return outbox.RunRabbit(ctx, pool, cfg.RabbitMQURL.Reveal(), route, handle, logger)
+		return outbox.RunRoutedRabbit(ctx, pool, cfg.RabbitMQURL.Reveal(), route, wire.RepliesExchange, handle, logger)
+	})
+	group.Go(func() error {
+		return rabbit.RunConsumer(ctx, cfg.RabbitMQURL.Reveal(), wire.OrdersQueue, reportdata.NewHandler(pool), logger)
 	})
 	group.Go(func() error { payments.RunDeadlines(ctx, logger); return nil })
 	group.Go(func() error { certificates.Run(ctx); return nil })

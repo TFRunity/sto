@@ -52,13 +52,17 @@
 ### Режим А — всё в Docker (как в итоговой проверке) ✅
 
 ```sh
-make up                         # собрать образы и поднять всё
+make up                         # собрать образы и поднять сервисы без профиля
 make up SVC="users vehicle"     # два сервиса и их БД
+make up SVC=reports             # каркас Reports и его БД из профиля reports
 make ps                         # что запущено и healthy ли
 make logs SVC=orders            # логи сервиса (Ctrl+C — выйти из логов)
 make stop SVC=inventory         # остановить, не удаляя (сценарий дедлайна)
 make down                       # остановить и удалить контейнеры (данные БД сохраняются)
 ```
+
+Чтобы включить Reports в общий запуск или остановку, добавь `COMPOSE_PROFILES=reports`
+перед `make up` или `make down`.
 
 Веб доступен на `http://sto.localhost/`, API на `http://sto.localhost/api/…` (ADR-038).
 После правки `deploy/nginx/nginx.conf` запусти `make up SVC=nginx`.

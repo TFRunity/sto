@@ -73,6 +73,12 @@ type Outbox struct {
 	CreatedAt   pgtype.Timestamptz
 	Published   bool
 	PublishedAt pgtype.Timestamptz
+	RoutingKey  *string
+}
+
+type ProcessedReportCommand struct {
+	RequestID uuid.UUID
+	Attempt   int32
 }
 
 type SagaState struct {

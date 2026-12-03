@@ -28,6 +28,11 @@ type Publisher struct {
 // Подтверждение брокера касается отправки. Обработку на стороне получателя
 // подтверждает отдельный Ack в handleDelivery (consumer.go).
 func (p *Publisher) Publish(ctx context.Context, id, event string, body []byte) error {
+	return p.PublishTo(ctx, p.exchange, p.key, id, event, body)
+}
+
+// PublishTo sends one message to its stored outbox destination.
+func (p *Publisher) PublishTo(ctx context.Context, exchange, key, id, event string, body []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -47,11 +52,11 @@ func (p *Publisher) Publish(ctx context.Context, id, event string, body []byte) 
 		}
 	}()
 
-	return p.publishConfirmed(ctx, id, event, body)
+	return p.publishConfirmed(ctx, exchange, key, id, event, body)
 }
 
-func (p *Publisher) publishConfirmed(ctx context.Context, id, event string, body []byte) error {
-	confirmation, err := p.channel.PublishWithDeferredConfirm(p.exchange, p.key, true, false, amqp.Publishing{
+func (p *Publisher) publishConfirmed(ctx context.Context, exchange, key, id, event string, body []byte) error {
+	confirmation, err := p.channel.PublishWithDeferredConfirm(exchange, key, true, false, amqp.Publishing{
 		MessageId: id, Type: event, ContentType: "application/json", DeliveryMode: amqp.Persistent, Body: body,
 	})
 	if err != nil {

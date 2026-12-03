@@ -37,6 +37,9 @@ export function Cabinet({ role, children }: { role: WebRole; children: ReactNode
               <Link className="font-medium underline-offset-4 hover:underline" href="/director/orders">
                 Заказы
               </Link>
+              <Link className="font-medium underline-offset-4 hover:underline" href="/director/reports">
+                Отчёты
+              </Link>
               <Link className="font-medium underline-offset-4 hover:underline" href="/director/catalog">
                 Каталог
               </Link>

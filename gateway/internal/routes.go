@@ -35,6 +35,7 @@ var routes = []route{
 	{prefix: "/chat", upstream: "chat", roles: []string{roleClient, roleEngineer, roleDirector}},
 	{prefix: "/dashboard", upstream: "director", roles: []string{roleDirector}},
 	{prefix: "/director/orders", upstream: "director", roles: []string{roleDirector}},
+	{prefix: "/director/reports", upstream: "reports", roles: []string{roleDirector}},
 	{prefix: "/engineer/orders", upstream: "director", roles: []string{roleEngineer}},
 	{prefix: "/engineer/clients", upstream: "users", roles: []string{roleEngineer}},
 	{prefix: "/engineer/vehicles", upstream: "vehicle", roles: []string{roleEngineer}},

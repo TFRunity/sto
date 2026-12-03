@@ -19,6 +19,21 @@ type Route struct {
 	Queue      string
 }
 
+// RunConsumer serves an additional queue without starting another outbox worker.
+func RunConsumer(ctx context.Context, brokerURL, queue string, handle Handler, logger *slog.Logger) error {
+	conn, err := amqp.Dial(brokerURL)
+	if err != nil {
+		return fmt.Errorf("connect RabbitMQ consumer: %w", err)
+	}
+	defer func() { _ = conn.CloseDeadline(time.Now().Add(time.Second)) }()
+
+	deliveries, err := openDeliveries(ctx, conn, queue)
+	if err != nil {
+		return fmt.Errorf("consume %s: %w", queue, err)
+	}
+	return consume(ctx, deliveries, handle, logger)
+}
+
 // Run вызывается из outbox.RunRabbit, который запускают main.go Orders и Inventory.
 //
 // Порядок запуска:

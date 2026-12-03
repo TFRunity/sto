@@ -11,3 +11,7 @@ generate:
 output-options:
   include-tags:
     - users
+  # Подключить при реализации хранения push-устройств (вечер 4).
+  exclude-operation-ids:
+    - registerMyPushDevice
+    - revokeMyPushDevice

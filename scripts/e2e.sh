@@ -4,15 +4,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 suite=${1:-all}
 case "$suite" in
-    all|engineer-orders|certificates|director-order|profiles|chat-http|chat-ws) ;;
+    all|engineer-orders|certificates|director-order|booking-access|profiles|chat-http|chat-ws|reports) ;;
     *)
-        printf 'Usage: %s [all|engineer-orders|certificates|director-order|profiles|chat-http|chat-ws]\n' "$0" >&2
+        printf 'Usage: %s [all|engineer-orders|certificates|director-order|booking-access|profiles|chat-http|chat-ws|reports]\n' "$0" >&2
         exit 2
         ;;
 esac
 api=${API_URL:-http://127.0.0.1/api}
 engineer_password=${E2E_ENGINEER_PASSWORD:-engineer-example}
 unset E2E_ENGINEER_PASSWORD
+first_engineer_phone=+70000000001
 tmp=$(mktemp -d)
 inventory_stopped=false
 item=10000000-0000-4000-8000-000000000001
@@ -61,8 +62,10 @@ sql_stream() {
 }
 
 register_client() {
+    local name=${1:-Проверка оплаты}
     client_phone=$(printf '+79%09d' "$(( (RANDOM * 32768 + RANDOM) % 1000000000 ))")
-    post_json 201 /register "$(jq -cn --arg phone "$client_phone" '{name:"Проверка оплаты",phone:$phone,password:"smoke-example-123"}')"
+    post_json 201 /register "$(jq -cn --arg name "$name" --arg phone "$client_phone" \
+        '{name:$name,phone:$phone,password:"smoke-example-123"}')"
     client_id=$(jq -er '.user_id' "$tmp/body")
     client=$(jq -er '.token' "$tmp/body")
 }
@@ -72,10 +75,18 @@ prepare_second_engineer() {
     phone=$(printf '+78%09d' "$(( (RANDOM * 32768 + RANDOM) % 1000000000 ))")
     second_engineer_id=$(sql users-db "INSERT INTO users (name, phone, password_hash, role, work_started_at)
         SELECT 'Инженер для проверки прав', '$phone', password_hash, 'engineer', CURRENT_DATE
-        FROM users WHERE phone = '+70000000001' AND deleted_at IS NULL
+        FROM users WHERE phone = '$first_engineer_phone' AND deleted_at IS NULL
         RETURNING id;")
     login_engineer "$phone"
     second_engineer=$(jq -er '.token' "$tmp/body")
+}
+
+prepare_fixture_staff() {
+    local role=$1 name=$2 body
+    register_client "$name"
+    sql users-db "UPDATE users SET role = '$role' WHERE id = '$client_id';"
+    body=$(jq -cn --arg phone "$client_phone" '{phone:$phone,password:"smoke-example-123"}')
+    post_json 200 /login "$body"
 }
 
 prepare_intake_vehicle() {
@@ -97,11 +108,15 @@ prepare_intake_vehicle() {
     jq -e --arg id "$vehicle_id" 'any(.[]; .vehicle_id == $id)' "$tmp/body" >/dev/null
 }
 
-create_order() {
-    local item_id=${1:-$item}
+create_active_order() {
     post_json 201 /orders "$(jq -cn --arg client "$client_id" --arg vehicle "$vehicle_id" '{client_id:$client,vehicle_id:$vehicle}')" \
         -H "Authorization: Bearer $engineer"
     order_id=$(jq -er '.order_id' "$tmp/body")
+}
+
+create_order() {
+    local item_id=${1:-$item}
+    create_active_order
     post_json 201 "/orders/$order_id/items" "$(jq -cn --arg item "$item_id" '{item_id:$item,quantity:1}')" \
         -H "Authorization: Bearer $engineer"
 }
@@ -165,6 +180,36 @@ check_booking_claim() {
     request 200 "/engineer/orders?scope=active" -H "Authorization: Bearer $engineer"
     jq -e --arg id "$booking_id" 'any(.[]; .id == $id and .status == "active")' "$tmp/body" >/dev/null
     printf 'Booking moved from the pool to assigned orders: %s\n' "$booking_id"
+}
+
+check_booking_access() {
+    local owner_id foreign_vehicle unknown_vehicle tomorrow service body
+    register_client
+    create_client_vehicle
+    owner_id=$client_id
+    foreign_vehicle=$vehicle_id
+    register_client
+
+    unknown_vehicle=$(cat /proc/sys/kernel/random/uuid)
+    tomorrow=$(date -u -d tomorrow +%F)
+    service="Проверка доступа к заявке $client_phone"
+    body=$(jq -cn --arg vehicle "$foreign_vehicle" --arg date "$tomorrow" --arg service "$service" \
+        '{vehicle_id:$vehicle,date:$date,service:$service}')
+
+    post_json 401 /orders "$body"
+    jq -e '.error.code == "unauthorized"' "$tmp/body" >/dev/null
+    post_json 404 /orders "$body" -H "Authorization: Bearer $client"
+    jq -e '.error.code == "vehicle_not_found"' "$tmp/body" >/dev/null
+    body=$(jq -c --arg vehicle "$unknown_vehicle" '.vehicle_id = $vehicle' <<< "$body")
+    post_json 404 /orders "$body" -H "Authorization: Bearer $client"
+    jq -e '.error.code == "vehicle_not_found"' "$tmp/body" >/dev/null
+
+    request 200 '/orders?status=requested' -H "Authorization: Bearer $engineer"
+    jq -e --arg owner "$owner_id" --arg caller "$client_id" --arg service "$service" \
+        --arg foreign "$foreign_vehicle" --arg unknown "$unknown_vehicle" '
+        type == "array" and all(.[]; .client_id != $owner and .client_id != $caller and .service != $service
+            and .vehicle_id != $foreign and .vehicle_id != $unknown)' "$tmp/body" >/dev/null
+    printf 'Anonymous and invalid vehicle bookings rejected and absent from the pool\n'
 }
 
 pay() {
@@ -359,7 +404,8 @@ check_client_certificates() {
 }
 
 create_client_vehicle() {
-    post_json 201 /vehicles "$(jq -cn --arg number "С${client_phone:3}19" \
+    vehicle_number="С${client_phone:3}19"
+    post_json 201 /vehicles "$(jq -cn --arg number "$vehicle_number" \
         '{number:$number,brand:"Lada",vin:"XTA210990Y2706742"}')" -H "Authorization: Bearer $client"
     vehicle_id=$(jq -er '.vehicle_id' "$tmp/body")
 }
@@ -370,10 +416,17 @@ login_director() {
 }
 
 check_director_order() {
-    local item_id service_id
-    register_client
+    local client_name="Поиск заказов $(date +%s%N)"
+    register_client "$client_name"
     create_client_vehicle
     login_director
+    check_director_order_prices
+    check_director_order_search "$client_name" "$order_id"
+    check_director_order_pagination "$client_name" "$order_id"
+}
+
+check_director_order_prices() {
+    local item_id service_id
     post_json 201 /inventory '{"name":"Товар для проверки цены","quantity":5,"price":"123.45"}' -H "Authorization: Bearer $director"
     item_id=$(jq -er '.id' "$tmp/body")
     post_json 201 /services '{"name":"Услуга для проверки цены","price":"456.78"}' -H "Authorization: Bearer $director"
@@ -397,6 +450,49 @@ check_director_order() {
         and (.order.services[0].price | tonumber) == 456.78
         and (.order.total | tonumber) == 580.23' "$tmp/body" >/dev/null
     printf 'Director details preserve saved prices: %s\n' "$order_id"
+}
+
+check_director_order_search() {
+    local client_name=$1 expected_order=$2 term query
+    for term in "$client_name" "$client_phone" "$vehicle_number"; do
+        query=$(jq -rn --arg value "$term" '$value | @uri')
+        request 200 "/director/orders?q=$query" -H "Authorization: Bearer $director"
+        jq -e --arg order "$expected_order" --arg name "$client_name" --arg phone "$client_phone" \
+            --arg number "$vehicle_number" '
+            .page == 1 and .has_next == false and (.orders | length == 1)
+            and (.orders[0] | .id == $order and .client_name == $name and .client_phone == $phone
+                and .vehicle_number == $number)' "$tmp/body" >/dev/null
+    done
+    printf 'Director search checked by client name, phone and plate\n'
+}
+
+check_director_order_pagination() {
+    local client_name=$1 active_order=$2 index query cancelled_ids
+    local -a cancelled=()
+    # Один активный заказ и 21 отменённый проверяют фильтрацию до разбивки на страницы по 20 строк.
+    for ((index=0; index<21; index++)); do
+        create_active_order
+        request 200 "/orders/$order_id/cancel" -X PATCH -H "Authorization: Bearer $engineer"
+        cancelled+=("$order_id")
+    done
+    cancelled_ids=$(jq -cn '$ARGS.positional | reverse' --args "${cancelled[@]}")
+    query=$(jq -rn --arg value "$client_name" '$value | @uri')
+
+    request 200 "/director/orders?q=$query&status=active&page=1" -H "Authorization: Bearer $director"
+    jq -e --arg order "$active_order" '
+        .page == 1 and .has_next == false and ([.orders[].id] == [$order])
+        and .orders[0].status == "active"' "$tmp/body" >/dev/null
+
+    request 200 "/director/orders?q=$query&status=cancelled&page=1" -H "Authorization: Bearer $director"
+    jq -e --argjson ids "$cancelled_ids" '
+        .page == 1 and .has_next == true and ([.orders[].id] == $ids[:20])
+        and all(.orders[]; .status == "cancelled")' "$tmp/body" >/dev/null
+
+    request 200 "/director/orders?q=$query&status=cancelled&page=2" -H "Authorization: Bearer $director"
+    jq -e --argjson ids "$cancelled_ids" '
+        .page == 2 and .has_next == false and ([.orders[].id] == $ids[20:])
+        and .orders[0].status == "cancelled"' "$tmp/body" >/dev/null
+    printf 'Director status filters and both pages of cancelled orders checked\n'
 }
 
 check_profiles() {
@@ -613,14 +709,120 @@ v1_compensation_case() {
     return 1
 }
 
-login_engineer +70000000001
+start_report() {
+    local kind=$1 from=$2 to=$3
+    post_json 202 /director/reports "$(jq -cn --arg kind "$kind" --arg from "$from" --arg to "$to" \
+        '{type:$kind,period_from:$from,period_to:$to}')" -H "Authorization: Bearer $director"
+    jq -er 'select(.status == "pending") | .id' "$tmp/body"
+}
+
+wait_for_report() {
+    local id=$1 expected=$2 status
+    for ((attempt = 0; attempt < 30; attempt++)); do
+        request 200 "/director/reports/$id" -H "Authorization: Bearer $director"
+        status=$(jq -er '.request.status' "$tmp/body")
+        if [[ $status == "$expected" ]]; then return; fi
+        if [[ $status != pending ]]; then break; fi
+        sleep 1
+    done
+    printf 'Report %s reached %s, expected %s\n' "$id" "$status" "$expected" >&2
+    return 1
+}
+
+check_reports() {
+    local year from to order first_engineer revenue staff certificates retry failed saved
+    prepare_fixture_staff director "Директор проверки Reports"
+    director=$(jq -er '.token' "$tmp/body")
+    request 401 /director/reports
+    request 403 /director/reports -H "Authorization: Bearer $engineer"
+    post_json 400 /director/reports '{"type":"revenue","period_from":"2026-01-05","period_to":"2026-01-05"}' \
+        -H "Authorization: Bearer $director"
+
+    register_client "Клиент проверки Reports"
+    create_client_vehicle
+    prepare_second_engineer
+    first_engineer=$(sql users-db "SELECT id FROM users WHERE phone = '$first_engineer_phone' AND deleted_at IS NULL;")
+    # A distant period keeps the exact totals independent of earlier stand orders.
+    year=$((3000 + RANDOM % 5000))
+    from="$year-05-01"
+    to="$year-05-02"
+    order=$(sql orders-db "WITH new_order AS (
+        INSERT INTO orders (client_id, vehicle_id, engineer_id, status, stage, created_at, paid_at)
+        VALUES ('$client_id', '$vehicle_id', '$first_engineer', 'paid', 'выдан', '$year-04-25 12:00+03', '$from 00:01+03')
+        RETURNING id
+    ), items AS (
+        INSERT INTO order_items (order_id, item_id, quantity, price) SELECT id, '$item', 1, 100.01 FROM new_order
+    ), assigned AS (
+        INSERT INTO order_engineers (order_id, engineer_id)
+        SELECT id, '$first_engineer'::uuid FROM new_order UNION ALL SELECT id, '$second_engineer_id'::uuid FROM new_order
+    ), proof AS (
+        INSERT INTO certificates (order_id, status, created_at) SELECT id, 'pending', '$from 12:00+03' FROM new_order
+    ) SELECT id FROM new_order;")
+
+    revenue=$(start_report revenue "$from" "$to")
+    staff=$(start_report engineers "$from" "$to")
+    certificates=$(start_report certificates_orders "$from" "$to")
+    wait_for_report "$revenue" received
+    jq -e --arg day "$from" '.snapshot | .order_count == 1
+        and .revenue.total_amount == "100.01"
+        and .revenue.days == [{date:$day,order_count:1,total_amount:"100.01"}]' "$tmp/body" >/dev/null
+    saved=$(jq -Sc '.snapshot' "$tmp/body")
+    wait_for_report "$staff" received
+    jq -e --arg order "$order" --arg first "$first_engineer" --arg second "$second_engineer_id" '
+        .snapshot as $snapshot |
+        ($snapshot.engineers | map(select(.engineer_id == $first or .engineer_id == $second))
+          | sort_by(.engineer_id)) as $engineers |
+        $snapshot.order_count == 1 and ($engineers | length) == 2
+        and $engineers[0].total_amount == "50.01" and $engineers[1].total_amount == "50.00"
+        and all($engineers[]; (.name | length) > 0 and .order_count == 1 and .orders[0].order_id == $order)
+    ' "$tmp/body" >/dev/null
+    wait_for_report "$certificates" received
+    jq -e --arg order "$order" '.snapshot | .order_count == 1 and .orders[0].order_id == $order
+        and .orders[0].certificate_id != null' "$tmp/body" >/dev/null
+
+    request 200 '/director/reports?type=revenue&limit=1' -H "Authorization: Bearer $director"
+    jq -e --arg id "$revenue" 'length == 1 and .[0].id == $id' "$tmp/body" >/dev/null
+    sql orders-db "UPDATE order_items SET price = 999.00 WHERE order_id = '$order';"
+    request 200 "/director/reports/$revenue" -H "Authorization: Bearer $director"
+    [[ $(jq -Sc '.snapshot' "$tmp/body") == "$saved" ]]
+
+    # Seed the two timeout boundaries directly so this test takes seconds.
+    retry=$(sql reports-db "WITH pending AS (
+        INSERT INTO report_requests (report_type, period_from, period_to, expires_at)
+        VALUES ('engineers', '$from 00:00+03', '$to 00:00+03', clock_timestamp() - interval '1 second')
+        RETURNING id
+    ), answered AS (
+        INSERT INTO report_source_replies (request_id, report_type, source, rows)
+        SELECT id, 'engineers', 'orders', '[]'::jsonb FROM pending
+    ) SELECT id FROM pending;")
+    wait_for_report "$retry" received
+    [[ $(sql reports-db "SELECT attempt = 2 AND (SELECT array_agg(routing_key) FROM outbox WHERE aggregate_id = '$retry') =
+        ARRAY['users.reports_commands'] FROM report_requests WHERE id = '$retry';") == t ]]
+
+    failed=$(sql reports-db "INSERT INTO report_requests (report_type, period_from, period_to, expires_at, attempt)
+        VALUES ('revenue', '$from 00:00+03', '$to 00:00+03', clock_timestamp() - interval '1 second', 3)
+        RETURNING id;")
+    wait_for_report "$failed" failed
+    jq -e 'has("snapshot") | not' "$tmp/body" >/dev/null
+    printf 'Reports roles, three snapshots, stored reread, missing-source retry and final failure checked\n'
+}
+
+if [[ $suite == reports || ${E2E_FIXTURE_ENGINEER:-0} == 1 ]]; then
+    prepare_fixture_staff engineer "Инженер проверки E2E"
+    first_engineer_phone=$client_phone
+    engineer_password=smoke-example-123
+else
+    login_engineer "$first_engineer_phone"
+fi
 engineer=$(jq -er '.token' "$tmp/body")
 case "$suite" in
     certificates) check_client_certificates; exit ;;
     director-order) check_director_order; exit ;;
+    booking-access) check_booking_access; exit ;;
     profiles) check_profiles; exit ;;
     chat-http) check_chat_http; exit ;;
     chat-ws) check_chat_websocket; exit ;;
+    reports) check_reports; exit ;;
 esac
 prepare_second_engineer
 if [[ $suite == all ]]; then
@@ -644,4 +846,5 @@ if [[ $suite == all ]]; then
     check_client_certificates
     check_director_order
     check_profiles
+    check_booking_access
 fi

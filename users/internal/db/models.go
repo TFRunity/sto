@@ -10,6 +10,28 @@ import (
 	"github.com/google/uuid"
 )
 
+type Outbox struct {
+	ID          uuid.UUID
+	AggregateID uuid.UUID
+	EventType   string
+	RoutingKey  string
+	Payload     []byte
+	CreatedAt   time.Time
+	Published   bool
+	PublishedAt *time.Time
+}
+
+type ProcessedReportCommand struct {
+	RequestID uuid.UUID
+	Attempt   int32
+}
+
+type PushDevice struct {
+	Token        string
+	UserID       uuid.UUID
+	RegisteredAt time.Time
+}
+
 type User struct {
 	ID                   uuid.UUID
 	Name                 string

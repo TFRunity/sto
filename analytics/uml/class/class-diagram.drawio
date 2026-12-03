@@ -547,4 +547,33 @@
       </root>
     </mxGraphModel>
   </diagram>
+  <diagram name="Reports — хранение запросов и результатов" id="reports-domain">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1100" pageHeight="850">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="request" parent="1" vertex="1" style="whiteSpace=wrap;html=1;align=left;spacing=10;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;Запрос отчёта (report_requests)&lt;/b&gt;&lt;br&gt;id, report_type&lt;br&gt;period_from, period_to, created_at&lt;br&gt;status: pending | received | failed&lt;br&gt;attempt, max_attempts, expires_at&lt;br&gt;attempt_timeout_seconds">
+          <mxGeometry x="60" y="185" width="270" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="reply" parent="1" vertex="1" style="whiteSpace=wrap;html=1;align=left;spacing=10;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;Ответ источника (report_source_replies)&lt;/b&gt;&lt;br&gt;request_id, report_type, source&lt;br&gt;rows: JSON-массив&lt;br&gt;Ключ: request_id + source">
+          <mxGeometry x="510" y="50" width="300" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="snapshot" parent="1" vertex="1" style="whiteSpace=wrap;html=1;align=left;spacing=10;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;Снапшот (report_snapshots)&lt;/b&gt;&lt;br&gt;request_id, report_type&lt;br&gt;payload: JSON-объект&lt;br&gt;Разделы: revenue | engineers | certificates_orders">
+          <mxGeometry x="510" y="205" width="300" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="command" parent="1" vertex="1" style="whiteSpace=wrap;html=1;align=left;spacing=10;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;Команда (outbox)&lt;/b&gt;&lt;br&gt;id, aggregate_id, routing_key, payload&lt;br&gt;event_type: ReportDataRequested&lt;br&gt;created_at, published, published_at">
+          <mxGeometry x="510" y="365" width="300" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="has-replies" parent="1" edge="1" source="request" target="reply" value="0..2" style="endArrow=none;html=1;edgeStyle=orthogonalEdgeStyle;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="has-snapshot" parent="1" edge="1" source="request" target="snapshot" value="0..1" style="endArrow=none;html=1;edgeStyle=orthogonalEdgeStyle;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="has-commands" parent="1" edge="1" source="request" target="command" value="1..6" style="endArrow=none;html=1;edgeStyle=orthogonalEdgeStyle;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
 </mxfile>

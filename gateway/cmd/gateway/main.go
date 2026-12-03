@@ -65,5 +65,8 @@ func newApp(cfg Config, logger *slog.Logger) (http.Handler, error) {
 	if cfg.ChatURL.Host != "" {
 		proxies["chat"] = internal.NewProxy(&cfg.ChatURL, logger)
 	}
+	if cfg.ReportsURL.Host != "" {
+		proxies["reports"] = internal.NewProxy(&cfg.ReportsURL, logger)
+	}
 	return internal.NewRouter([]byte(cfg.JWTSecret), proxies, logger), nil
 }
